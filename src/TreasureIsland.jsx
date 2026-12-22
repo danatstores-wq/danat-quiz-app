@@ -131,7 +131,7 @@ export default function TreasureIsland({ onBack, language='English' }) {
     </div>
     <div className="relative h-[min(58vh,520px)] min-h-[320px] overflow-hidden rounded-2xl border-2 border-amber-400/70 bg-[#123b35] shadow-xl">
       <IslandScene level={level} player={player} onMove={move} won={status==='won'} />
-      {status!=='playing'&&<div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/85 p-5 text-center">
+      {(status==='won'||status==='lost')&&<div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/85 p-5 text-center">
         <div className="text-5xl">{status==='won'?'🏆':'💔'}</div><h3 className="mt-3 text-2xl font-black text-amber-300">{status==='won'?t('won'):t('lost')}</h3>
         <p className="mt-2 text-sm text-slate-200">{status==='won'?t('collected')+': '+coins+' 🪙':t('restart')}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
