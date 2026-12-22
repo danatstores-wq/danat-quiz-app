@@ -2135,6 +2135,7 @@ export default function App() {
                   <span className="block h-full w-full overflow-hidden rounded-[10px] bg-[#211a38]">
                     <img src={assetPath('bubble_shooter.png')} alt="Bubble Shooter" className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.06]" />
                   </span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('treasureIsland')}
@@ -2146,7 +2147,6 @@ export default function App() {
                     <span className="text-center text-sm font-black">TREASURE ISLAND</span>
                     <span className="text-[10px] font-bold text-amber-300">3D · 50 LEVELS</span>
                   </span>
-                </button>
                 </button>
               </div>
 
