@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - security/cloudflare-api
+      - feature/danat-arcade-3d
     paths:
       - 'src/**'
       - 'public/**'
