@@ -75,6 +75,16 @@
   input[type="range"] { accent-color: var(--gold); }
   select { background: #0f172a; color: #fff; border: 1px solid rgba(255,255,255,0.25); padding: 6px 10px; border-radius: 8px; }
   .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .hero-select-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  .hero-card { position:relative; overflow:hidden; min-height:270px; padding:14px; border:2px solid rgba(255,255,255,.16); border-radius:16px; background:linear-gradient(160deg,rgba(30,41,59,.96),rgba(15,23,42,.98)); color:#fff; text-align:center; cursor:pointer; transition:transform .18s,border-color .18s,box-shadow .18s; }
+  .hero-card:hover,.hero-card:focus-visible { transform:translateY(-3px); border-color:var(--gold); box-shadow:0 10px 30px rgba(0,0,0,.35); outline:none; }
+  .hero-art { height:155px; display:flex; align-items:center; justify-content:center; font-size:88px; text-shadow:0 8px 22px rgba(0,0,0,.55); }
+  .hero-card.knight .hero-art { background:radial-gradient(ellipse at 50% 75%,rgba(56,189,248,.35),transparent 65%); }
+  .hero-card.mystic .hero-art { background:radial-gradient(ellipse at 50% 75%,rgba(52,211,153,.32),transparent 65%); }
+  .hero-card h3 { color:var(--gold); margin:8px 0 5px; font-size:18px; }
+  .hero-card p { margin:0; color:var(--muted); font-size:12px; line-height:1.45; }
+  .hero-selected { position:absolute; top:10px; right:10px; padding:5px 8px; border-radius:99px; background:rgba(34,197,94,.2); color:#86efac; font-size:11px; font-weight:800; }
+  @media(max-width:520px) { .hero-select-grid { grid-template-columns:1fr; } .hero-card { min-height:220px; } .hero-art { height:105px; font-size:66px; } }
 </style>
 </head>
 <body>
@@ -117,7 +127,7 @@
 <div class="overlay" id="screen-menu">
   <div class="modal">
     <h1 id="t-title">TREASURE ISLAND</h1>
-    <div class="subtitle" id="t-subtitle">THE LOST KINGDOM • Danat Quiz Arcade</div>
+    <div class="subtitle" id="t-subtitle">THE LOST KINGDOM • Danat Quiz</div>
     <div class="btn-grid">
       <button class="btn" id="btn-continue">Continue Adventure</button>
       <button class="btn" id="btn-new">New Adventure</button>
@@ -126,6 +136,7 @@
       <button class="btn secondary" id="btn-achievements">Achievements</button>
       <button class="btn secondary" id="btn-settings">Settings</button>
       <button class="btn secondary" id="btn-howto">How to Play</button>
+      <button class="btn secondary" id="btn-hero">Choose Hero</button>
     </div>
   </div>
 </div>
@@ -140,7 +151,7 @@ import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 
 const I18N = {
   en: {
-    dir: 'ltr', title: 'TREASURE ISLAND', subtitle: 'THE LOST KINGDOM • Danat Quiz Arcade',
+    dir: 'ltr', title: 'TREASURE ISLAND', subtitle: 'THE LOST KINGDOM • Danat Quiz',
     continue: 'Continue Adventure', newGame: 'New Adventure', worlds: 'World & Level Select',
     inventory: 'Inventory', achievements: 'Achievements', settings: 'Settings', howto: 'How to Play',
     back: 'Back', close: 'Close', resume: 'Resume', menu: 'Main Menu', next: 'Next Level', retry: 'Retry',
@@ -148,11 +159,14 @@ const I18N = {
     coins: 'Gold Coins', gems: 'Diamonds', keys: 'Ancient Keys', artifacts: 'Artifacts',
     graphics: 'Graphics Quality', music: 'Music Volume', sfx: 'SFX Volume', lang: 'Language',
     pressAction: 'Press E / ACTION to interact',
+    chooseHero: 'Choose Your Hero', heroKnight: 'The Dragon Knight', heroMystic: 'The Mystic Guardian',
+    heroKnightDesc: 'A fearless island champion in royal leather armor, carrying an enchanted sword.',
+    heroMysticDesc: 'A swift guardian of ancient magic, carrying a glowing emerald staff.',
     portalLocked: 'Collect remaining artifacts or solve the altar!',
     controlsText: 'Desktop: WASD / Arrow Keys to move, Shift to sprint, Space to jump, E to interact, Drag mouse to rotate camera. Mobile: Virtual Joystick + RUN / JUMP / ACTION buttons.'
   },
   ar: {
-    dir: 'rtl', title: 'جزيرة الكنز', subtitle: 'المملكة المفقودة • دانت كويز أركيد',
+    dir: 'rtl', title: 'جزيرة الكنز', subtitle: 'المملكة المفقودة • دانت كويز',
     continue: 'متابعة المغامرة', newGame: 'مغامرة جديدة', worlds: 'العوالم والمراحل',
     inventory: 'الحقيبة', achievements: 'الإنجازات', settings: 'الإعدادات', howto: 'طريقة اللعب',
     back: 'رجوع', close: 'إغلاق', resume: 'استئناف', menu: 'القائمة الرئيسية', next: 'المرحلة التالية', retry: 'إعادة المحاولة',
@@ -160,11 +174,14 @@ const I18N = {
     coins: 'عملات ذهبية', gems: 'ألماس', keys: 'مفاتيح قديمة', artifacts: 'قطع أثرية',
     graphics: 'جودة الرسوميات', music: 'صوت الموسيقى', sfx: 'المؤثرات الصوتية', lang: 'اللغة',
     pressAction: 'اضغط E أو زر الإجراء للتفاعل',
+    chooseHero: 'اختر بطلك', heroKnight: 'فارس التنين', heroMystic: 'حارسة الأسرار',
+    heroKnightDesc: 'بطل شجاع بدرع جلدي ملكي وسيف مسحور.',
+    heroMysticDesc: 'حارسة سريعة للسحر القديم تحمل عصا زمردية متوهجة.',
     portalLocked: 'اجمع القطع الأثرية المتبقية أو حل اللغز!',
     controlsText: 'الكمبيوتر: WASD أو الأسهم للحركة، Shift للركض، Space للقفز، E للتفاعل، اسحب الفأرة لتدوير الكاميرا. الهاتف: عصا التحكم والأزرار.'
   },
   fr: {
-    dir: 'ltr', title: 'ÎLE AU TRÉSOR', subtitle: 'LE ROYAUME PERDU • Danat Quiz Arcade',
+    dir: 'ltr', title: 'ÎLE AU TRÉSOR', subtitle: 'LE ROYAUME PERDU • Danat Quiz',
     continue: 'Continuer', newGame: 'Nouvelle Aventure', worlds: 'Mondes & Niveaux',
     inventory: 'Inventaire', achievements: 'Succès', settings: 'Paramètres', howto: 'Comment Jouer',
     back: 'Retour', close: 'Fermer', resume: 'Reprendre', menu: 'Menu Principal', next: 'Niveau Suivant', retry: 'Réessayer',
@@ -172,6 +189,9 @@ const I18N = {
     coins: 'Pièces d’or', gems: 'Diamants', keys: 'Clés Anciennes', artifacts: 'Artefacts',
     graphics: 'Qualité Graphique', music: 'Musique', sfx: 'Effets Sonores', lang: 'Langue',
     pressAction: 'Appuyez sur E / ACTION pour interagir',
+    chooseHero: 'Choisissez votre héros', heroKnight: 'Le Chevalier Dragon', heroMystic: 'La Gardienne Mystique',
+    heroKnightDesc: 'Un champion intrépide en armure de cuir royal, armé d’une épée enchantée.',
+    heroMysticDesc: 'Une gardienne agile de la magie ancienne, munie d’un bâton d’émeraude lumineux.',
     portalLocked: 'Collectez les artefacts ou résolvez l’autel !',
     controlsText: 'PC : WASD/Flèches bouger, Shift courir, Espace sauter, E interagir, Glisser souris caméra. Mobile : Joystick virtuel + boutons.'
   }
@@ -203,9 +223,15 @@ const NPCS_LINES = [
 const SAVE_KEY = 'treasure_island_lost_kingdom_v1';
 const defaultState = {
   currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, achievements: [],
+  selectedCharacter: null,
   settings: { lang: 'en', graphics: 'medium', musicVol: 0.4, sfxVol: 0.7 }
 };
 let save = loadSave();
+const requestedLanguage = new URLSearchParams(window.location.search).get('lang');
+if (requestedLanguage && I18N[requestedLanguage]) {
+  save.settings.lang = requestedLanguage;
+  persistSave();
+}
 
 function loadSave() {
   try {
@@ -230,6 +256,7 @@ function applyLang() {
   document.getElementById('btn-achievements').textContent = t('achievements');
   document.getElementById('btn-settings').textContent = t('settings');
   document.getElementById('btn-howto').textContent = t('howto');
+  document.getElementById('btn-hero').textContent = t('chooseHero');
 }
 
 class AudioManager {
@@ -304,19 +331,63 @@ let playing = false, paused = false, levelNum = 1, hp = 100, levelArtifacts = 0,
 let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], obstacles = [], portal = null, waterMesh = null;
 
 const player = new THREE.Group();
-const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 });
-const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 });
-const pantsMat = new THREE.MeshStandardMaterial({ color: 0x4b382a, roughness: 0.8 });
-const hatMat = new THREE.MeshStandardMaterial({ color: 0x7c4d25, roughness: 0.8 });
-
-const torso = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.55), bodyMat); torso.position.y = 1.45; torso.castShadow = true; player.add(torso);
-const head = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), skinMat); head.position.y = 2.4; head.castShadow = true; player.add(head);
-const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 12), hatMat); hatBrim.position.y = 2.75; player.add(hatBrim);
-const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.32, 12), hatMat); hatTop.position.y = 2.94; player.add(hatTop);
-const armL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.28), skinMat); armL.position.set(-0.62, 1.45, 0); player.add(armL);
-const armR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.28), skinMat); armR.position.set(0.62, 1.45, 0); player.add(armR);
-const legL = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, 0.34), pantsMat); legL.position.set(-0.24, 0.5, 0); player.add(legL);
-const legR = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, 0.34), pantsMat); legR.position.set(0.24, 0.5, 0); player.add(legR);
+let armL, armR, legL, legR;
+function makeMat(color, metalness = 0, roughness = 0.65, emissive = 0x000000) { return new THREE.MeshStandardMaterial({ color, metalness, roughness, emissive, emissiveIntensity: emissive ? 0.35 : 0 }); }
+function addHeroMesh(group, geometry, material, position) { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(...position); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh; }
+function makeHeroArm(x, skin, armor, glove) {
+  const pivot = new THREE.Group(); pivot.position.set(x, 1.72, 0); player.add(pivot);
+  addHeroMesh(pivot, new THREE.CapsuleGeometry(0.17, 0.48, 4, 8), skin, [0, -0.28, 0]);
+  addHeroMesh(pivot, new THREE.SphereGeometry(0.23, 10, 8), armor, [0, -0.05, 0]);
+  addHeroMesh(pivot, new THREE.CapsuleGeometry(0.16, 0.22, 3, 7), glove, [0, -0.62, 0]);
+  return pivot;
+}
+function applyCharacter(type) {
+  player.clear();
+  const knight = type !== 'mystic';
+  const skin = makeMat(knight ? 0xd9a477 : 0xf0c6a5, 0, 0.78);
+  const cloth = makeMat(knight ? 0x173d70 : 0x075b48, 0.12, 0.55);
+  const leather = makeMat(knight ? 0x754321 : 0x51352d, 0, 0.85);
+  const gold = makeMat(0xd6a637, 0.72, 0.28);
+  const metal = makeMat(knight ? 0x9bb5c8 : 0x4adeb2, 0.78, 0.24, knight ? 0x123b62 : 0x064b35);
+  const hair = makeMat(knight ? 0x24170f : 0x71351e, 0, 0.9);
+  const dark = makeMat(0x18202b, 0.05, 0.82);
+  const torso = addHeroMesh(player, new THREE.CapsuleGeometry(0.48, 0.62, 5, 10), cloth, [0, 1.48, 0]); torso.scale.set(1, 1.08, 0.72);
+  addHeroMesh(player, new THREE.SphereGeometry(0.36, 14, 12), skin, [0, 2.38, 0]);
+  addHeroMesh(player, new THREE.SphereGeometry(0.37, 12, 10), hair, [0, 2.58, -0.045]).scale.set(1.02, 0.62, 0.92);
+  if (knight) {
+    addHeroMesh(player, new THREE.ConeGeometry(0.15, 0.48, 8), hair, [-0.2, 2.78, 0.02]).rotation.z = -0.35;
+    addHeroMesh(player, new THREE.ConeGeometry(0.13, 0.38, 8), hair, [0.19, 2.77, 0.02]).rotation.z = 0.35;
+  } else {
+    const pony = addHeroMesh(player, new THREE.SphereGeometry(0.22, 10, 8), hair, [0, 2.47, 0.32]); pony.scale.set(0.8, 1.35, 1.15);
+    for (let i = 0; i < 3; i++) addHeroMesh(player, new THREE.CapsuleGeometry(0.075, 0.42, 3, 6), hair, [-0.31 + i * 0.3, 2.25 - (i % 2) * 0.08, 0.18]);
+  }
+  const eye = makeMat(0x172033, 0, 0.3);
+  addHeroMesh(player, new THREE.SphereGeometry(0.045, 8, 6), eye, [-0.13, 2.39, 0.315]);
+  addHeroMesh(player, new THREE.SphereGeometry(0.045, 8, 6), eye, [0.13, 2.39, 0.315]);
+  addHeroMesh(player, new THREE.BoxGeometry(0.78, 0.13, 0.57), leather, [0, 1.05, 0]);
+  addHeroMesh(player, new THREE.BoxGeometry(0.2, 0.18, 0.62), gold, [0, 1.05, 0]);
+  for (const side of [-1, 1]) { const shoulder = addHeroMesh(player, new THREE.SphereGeometry(0.29, 10, 8), knight ? gold : metal, [side * 0.53, 1.91, 0]); shoulder.scale.set(1.15, 0.72, 1); }
+  addHeroMesh(player, new THREE.OctahedronGeometry(0.16), metal, [0, 1.55, 0.39]);
+  const cape = addHeroMesh(player, new THREE.BoxGeometry(0.88, 1.05, 0.1), knight ? makeMat(0x7f1d32) : makeMat(0x064e3b), [0, 1.35, -0.39]); cape.rotation.x = -0.12;
+  armL = makeHeroArm(-0.61, skin, knight ? gold : metal, leather);
+  armR = makeHeroArm(0.61, skin, knight ? gold : metal, leather);
+  legL = new THREE.Group(); legL.position.set(-0.23, 0.98, 0); player.add(legL);
+  legR = new THREE.Group(); legR.position.set(0.23, 0.98, 0); player.add(legR);
+  for (const pivot of [legL, legR]) { addHeroMesh(pivot, new THREE.CapsuleGeometry(0.17, 0.5, 4, 8), leather, [0, -0.28, 0]); addHeroMesh(pivot, new THREE.BoxGeometry(0.34, 0.2, 0.48), dark, [0, -0.63, 0.1]); }
+  const weapon = new THREE.Group(); weapon.position.set(knight ? 0.83 : -0.83, 1.18, 0.12); weapon.rotation.z = knight ? -0.22 : 0.12; player.add(weapon);
+  if (knight) {
+    addHeroMesh(weapon, new THREE.BoxGeometry(0.12, 1.18, 0.09), metal, [0, 0.58, 0]);
+    addHeroMesh(weapon, new THREE.ConeGeometry(0.09, 0.28, 6), metal, [0, 1.3, 0]);
+    addHeroMesh(weapon, new THREE.BoxGeometry(0.5, 0.1, 0.14), gold, [0, 0.08, 0]);
+    addHeroMesh(weapon, new THREE.CylinderGeometry(0.065, 0.065, 0.3, 8), leather, [0, -0.12, 0]);
+  } else {
+    addHeroMesh(weapon, new THREE.CylinderGeometry(0.055, 0.075, 1.8, 8), leather, [0, 0.8, 0]);
+    addHeroMesh(weapon, new THREE.OctahedronGeometry(0.22), metal, [0, 1.78, 0]);
+    addHeroMesh(weapon, new THREE.TorusGeometry(0.24, 0.035, 6, 16), gold, [0, 1.78, 0]);
+  }
+  const glow = addHeroMesh(weapon, new THREE.SphereGeometry(0.12, 10, 8), knight ? makeMat(0x38bdf8, 0.2, 0.2, 0x0284c7) : makeMat(0x34d399, 0.2, 0.2, 0x059669), [0, knight ? 1.25 : 1.78, 0]); glow.scale.setScalar(1.15);
+}
+applyCharacter(save.selectedCharacter || 'knight');
 scene.add(player);
 
 const pState = { velY: 0, onGround: true, yaw: 0, camYaw: 0, sprint: false, walkPhase: 0, hitCooldown: 0 };
@@ -467,7 +538,22 @@ function showPuzzle(altar) {
 const screenMenu = document.getElementById('screen-menu'), screenModal = document.getElementById('screen-modal'), modalContent = document.getElementById('modal-content');
 function openModal(html) { modalContent.innerHTML = html; screenModal.classList.remove('hidden'); }
 function closeModal() { screenModal.classList.add('hidden'); if (playing) paused = false; }
-function startGame(lvl) { audio.init(); screenMenu.classList.add('hidden'); screenModal.classList.add('hidden'); document.getElementById('hud').style.display = 'block'; document.getElementById('mobile-controls').style.display = 'block'; playing = true; paused = false; buildLevel(lvl); }
+function startGame(lvl, heroType = save.selectedCharacter || 'knight') {
+  audio.init(); save.selectedCharacter = heroType === 'mystic' ? 'mystic' : 'knight'; persistSave(); applyCharacter(save.selectedCharacter);
+  screenMenu.classList.add('hidden'); screenModal.classList.add('hidden'); document.getElementById('hud').style.display = 'block'; document.getElementById('mobile-controls').style.display = 'block';
+  playing = true; paused = false; buildLevel(lvl);
+}
+function showCharacterSelect(lvl = save.currentLevel) {
+  const selected = save.selectedCharacter;
+  openModal(`<h2 style="text-align:center">${t('chooseHero')}</h2><p class="subtitle">Choose your adventurer before entering the Lost Kingdom.</p>
+    <div class="hero-select-grid">
+      <button class="hero-card knight" id="pick-knight" type="button">${selected === 'knight' ? '<span class="hero-selected">SELECTED ✓</span>' : ''}<div class="hero-art">🛡️⚔️</div><h3>${t('heroKnight')}</h3><p>${t('heroKnightDesc')}</p></button>
+      <button class="hero-card mystic" id="pick-mystic" type="button">${selected === 'mystic' ? '<span class="hero-selected">SELECTED ✓</span>' : ''}<div class="hero-art">✨🪄</div><h3>${t('heroMystic')}</h3><p>${t('heroMysticDesc')}</p></button>
+    </div><div class="modal-footer"><button class="btn secondary" id="hero-cancel">${t('back')}</button></div>`);
+  document.getElementById('pick-knight').onclick = () => startGame(lvl, 'knight');
+  document.getElementById('pick-mystic').onclick = () => startGame(lvl, 'mystic');
+  document.getElementById('hero-cancel').onclick = () => { screenModal.classList.add('hidden'); if (!playing) screenMenu.classList.remove('hidden'); };
+}
 function returnToMenu() { playing = false; paused = false; document.getElementById('hud').style.display = 'none'; document.getElementById('mobile-controls').style.display = 'none'; screenModal.classList.add('hidden'); screenMenu.classList.remove('hidden'); }
 function togglePause() {
   if (!playing) return; paused = !paused;
@@ -484,7 +570,7 @@ function openLevels(worldId) {
   const start = worldId * 10 + 1; let grid = '';
   for (let i = start; i < start + 10; i++) { const cls = save.completedLevels.includes(i) ? 'done' : (i === save.currentLevel ? 'current' : ''); grid += `<button class="lvl-btn ${cls}" data-l="${i}">${i}</button>`; }
   openModal(`<h2>${WORLDS[worldId].name}</h2><div class="lvl-grid">${grid}</div><div class="modal-footer"><button class="btn secondary" id="m-back">${t('back')}</button></div>`);
-  document.querySelectorAll('.lvl-btn').forEach(b => b.onclick = () => startGame(Number(b.dataset.l))); document.getElementById('m-back').onclick = openWorlds;
+  document.querySelectorAll('.lvl-btn').forEach(b => b.onclick = () => save.selectedCharacter ? startGame(Number(b.dataset.l)) : showCharacterSelect(Number(b.dataset.l))); document.getElementById('m-back').onclick = openWorlds;
 }
 function openInventory() {
   paused = true;
@@ -511,8 +597,9 @@ function openSettings() {
 }
 function openHowTo() { openModal(`<h2>${t('howto')}</h2><p class="hint-text">${t('controlsText')}</p><div class="modal-footer"><button class="btn" id="m-close">${t('close')}</button></div>`); document.getElementById('m-close').onclick = closeModal; }
 
-document.getElementById('btn-continue').onclick = () => startGame(save.currentLevel);
-document.getElementById('btn-new').onclick = () => startGame(1);
+document.getElementById('btn-continue').onclick = () => save.selectedCharacter ? startGame(save.currentLevel) : showCharacterSelect(save.currentLevel);
+document.getElementById('btn-new').onclick = () => showCharacterSelect(1);
+document.getElementById('btn-hero').onclick = () => showCharacterSelect(save.currentLevel);
 document.getElementById('btn-worlds').onclick = openWorlds;
 document.getElementById('btn-inventory').onclick = openInventory;
 document.getElementById('btn-achievements').onclick = openAchievements;
