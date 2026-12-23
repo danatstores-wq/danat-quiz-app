@@ -382,7 +382,7 @@ function applyCharacter(type) {
   legL = new THREE.Group(); legL.position.set(-0.23, 0.98, 0); player.add(legL);
   legR = new THREE.Group(); legR.position.set(0.23, 0.98, 0); player.add(legR);
   for (const pivot of [legL, legR]) { addHeroMesh(pivot, new THREE.CapsuleGeometry(0.17, 0.5, 4, 8), leather, [0, -0.28, 0]); addHeroMesh(pivot, new THREE.BoxGeometry(0.34, 0.2, 0.48), dark, [0, -0.63, 0.1]); }
-  const weapon = new THREE.Group(); weapon.position.set(knight ? 0.62 : -0.62, 1.18, 0.12); weapon.rotation.z = knight ? -0.22 : 0.12; player.add(weapon); activeWeapon = weapon;
+  const weapon = new THREE.Group(); weapon.position.set(0, -0.68, 0.12); weapon.rotation.z = knight ? -0.22 : 0.12; armR.add(weapon); activeWeapon = weapon;
   if (knight) {
     addHeroMesh(weapon, new THREE.BoxGeometry(0.12, 1.18, 0.09), metal, [0, 0.58, 0]);
     addHeroMesh(weapon, new THREE.ConeGeometry(0.09, 0.28, 6), metal, [0, 1.3, 0]);
@@ -446,7 +446,10 @@ function buildLevel(num) {
     const crown = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 10), new THREE.MeshStandardMaterial({ color: wCfg.tree, roughness: 0.9 })); crown.position.set(0.65, 4.65, 0.15); crown.castShadow = true; g.add(crown);
     g.position.set(tx, 0, tz); worldGroup.add(g);
     const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.72, 12), new THREE.MeshStandardMaterial({ color: 0x8b5a32 })); stump.position.set(tx, 0.36, tz); stump.visible = false; stump.castShadow = true; worldGroup.add(stump);
-    trees.push({ group: g, stump, x: tx, z: tz, r: 0.9, hits: 0, felled: false, phase: rand() * Math.PI * 2 });
+    const treeKey = `${levelNum}:${Math.round(tx)}:${Math.round(tz)}`;
+    const alreadyChopped = (save.choppedTrees || []).includes(treeKey);
+    g.visible = !alreadyChopped; stump.visible = alreadyChopped;
+    trees.push({ group: g, stump, x: tx, z: tz, r: alreadyChopped ? 0 : 0.9, hits: alreadyChopped ? 3 : 0, felled: alreadyChopped, phase: rand() * Math.PI * 2 });
   }
 
   for (let i = 0; i < 6; i++) {
