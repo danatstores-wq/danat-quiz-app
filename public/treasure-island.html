@@ -75,16 +75,6 @@
   input[type="range"] { accent-color: var(--gold); }
   select { background: #0f172a; color: #fff; border: 1px solid rgba(255,255,255,0.25); padding: 6px 10px; border-radius: 8px; }
   .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-  .hero-select-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-  .hero-card { position:relative; overflow:hidden; min-height:270px; padding:14px; border:2px solid rgba(255,255,255,.16); border-radius:16px; background:linear-gradient(160deg,rgba(30,41,59,.96),rgba(15,23,42,.98)); color:#fff; text-align:center; cursor:pointer; transition:transform .18s,border-color .18s,box-shadow .18s; }
-  .hero-card:hover,.hero-card:focus-visible { transform:translateY(-3px); border-color:var(--gold); box-shadow:0 10px 30px rgba(0,0,0,.35); outline:none; }
-  .hero-art { height:155px; display:flex; align-items:center; justify-content:center; font-size:88px; text-shadow:0 8px 22px rgba(0,0,0,.55); }
-  .hero-card.knight .hero-art { background:radial-gradient(ellipse at 50% 75%,rgba(56,189,248,.35),transparent 65%); }
-  .hero-card.mystic .hero-art { background:radial-gradient(ellipse at 50% 75%,rgba(52,211,153,.32),transparent 65%); }
-  .hero-card h3 { color:var(--gold); margin:8px 0 5px; font-size:18px; }
-  .hero-card p { margin:0; color:var(--muted); font-size:12px; line-height:1.45; }
-  .hero-selected { position:absolute; top:10px; right:10px; padding:5px 8px; border-radius:99px; background:rgba(34,197,94,.2); color:#86efac; font-size:11px; font-weight:800; }
-  @media(max-width:520px) { .hero-select-grid { grid-template-columns:1fr; } .hero-card { min-height:220px; } .hero-art { height:105px; font-size:66px; } }
 </style>
 </head>
 <body>
@@ -101,7 +91,6 @@
         <span>🪙 <span id="hud-coins">0</span></span>
         <span>💎 <span id="hud-gems">0</span></span>
         <span>🗿 <span id="hud-artifacts">0/3</span></span>
-        <span>🪵 <span id="hud-wood">0</span></span>
       </div>
       <div class="hp-bar"><div class="hp-fill" id="hp-fill"></div></div>
     </div>
@@ -120,7 +109,7 @@
   <div class="action-pad">
     <button class="pad-btn" id="btn-sprint">RUN</button>
     <button class="pad-btn pad-jump" id="btn-jump">JUMP</button>
-    <button class="pad-btn" id="btn-action" style="grid-column: 1 / span 2; width: 100%; border-radius: 18px;">ATTACK / CHOP</button>
+    <button class="pad-btn" id="btn-action" style="grid-column: 1 / span 2; width: 100%; border-radius: 18px;">ACTION</button>
   </div>
 </div>
 
@@ -128,7 +117,7 @@
 <div class="overlay" id="screen-menu">
   <div class="modal">
     <h1 id="t-title">TREASURE ISLAND</h1>
-    <div class="subtitle" id="t-subtitle">THE LOST KINGDOM • Danat Quiz</div>
+    <div class="subtitle" id="t-subtitle">THE LOST KINGDOM • Danat Quiz Arcade</div>
     <div class="btn-grid">
       <button class="btn" id="btn-continue">Continue Adventure</button>
       <button class="btn" id="btn-new">New Adventure</button>
@@ -137,7 +126,6 @@
       <button class="btn secondary" id="btn-achievements">Achievements</button>
       <button class="btn secondary" id="btn-settings">Settings</button>
       <button class="btn secondary" id="btn-howto">How to Play</button>
-      <button class="btn secondary" id="btn-hero">Choose Hero</button>
     </div>
   </div>
 </div>
@@ -152,49 +140,40 @@ import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 
 const I18N = {
   en: {
-    dir: 'ltr', title: 'TREASURE ISLAND', subtitle: 'THE LOST KINGDOM • Danat Quiz',
+    dir: 'ltr', title: 'TREASURE ISLAND', subtitle: 'THE LOST KINGDOM • Danat Quiz Arcade',
     continue: 'Continue Adventure', newGame: 'New Adventure', worlds: 'World & Level Select',
     inventory: 'Inventory', achievements: 'Achievements', settings: 'Settings', howto: 'How to Play',
     back: 'Back', close: 'Close', resume: 'Resume', menu: 'Main Menu', next: 'Next Level', retry: 'Retry',
     pause: 'Paused', victory: 'Level Complete!', defeat: 'Defeated!',
-    coins: 'Gold Coins', gems: 'Diamonds', keys: 'Ancient Keys', artifacts: 'Artifacts', wood: 'Wood',
+    coins: 'Gold Coins', gems: 'Diamonds', keys: 'Ancient Keys', artifacts: 'Artifacts',
     graphics: 'Graphics Quality', music: 'Music Volume', sfx: 'SFX Volume', lang: 'Language',
     pressAction: 'Press E / ACTION to interact',
-    chooseHero: 'Choose Your Hero', heroKnight: 'The Dragon Knight', heroMystic: 'The Mystic Guardian',
-    heroKnightDesc: 'A fearless island champion in royal leather armor, carrying an enchanted sword.',
-    heroMysticDesc: 'A swift guardian of ancient magic, carrying a glowing emerald staff.',
     portalLocked: 'Collect remaining artifacts or solve the altar!',
-    controlsText: 'Desktop: WASD / Arrow Keys to move, Shift to sprint, Space to jump, E / ACTION to attack enemies or chop nearby trees, Drag mouse to rotate camera. Mobile: Virtual Joystick + RUN / JUMP / ATTACK / CHOP buttons.'
+    controlsText: 'Desktop: WASD / Arrow Keys to move, Shift to sprint, Space to jump, E to interact, Drag mouse to rotate camera. Mobile: Virtual Joystick + RUN / JUMP / ACTION buttons.'
   },
   ar: {
-    dir: 'rtl', title: 'جزيرة الكنز', subtitle: 'المملكة المفقودة • دانت كويز',
+    dir: 'rtl', title: 'جزيرة الكنز', subtitle: 'المملكة المفقودة • دانت كويز أركيد',
     continue: 'متابعة المغامرة', newGame: 'مغامرة جديدة', worlds: 'العوالم والمراحل',
     inventory: 'الحقيبة', achievements: 'الإنجازات', settings: 'الإعدادات', howto: 'طريقة اللعب',
     back: 'رجوع', close: 'إغلاق', resume: 'استئناف', menu: 'القائمة الرئيسية', next: 'المرحلة التالية', retry: 'إعادة المحاولة',
     pause: 'إيقاف مؤقت', victory: 'اكتملت المرحلة!', defeat: 'لقد هُزمت!',
-    coins: 'عملات ذهبية', gems: 'ألماس', keys: 'مفاتيح قديمة', artifacts: 'قطع أثرية', wood: 'خشب',
+    coins: 'عملات ذهبية', gems: 'ألماس', keys: 'مفاتيح قديمة', artifacts: 'قطع أثرية',
     graphics: 'جودة الرسوميات', music: 'صوت الموسيقى', sfx: 'المؤثرات الصوتية', lang: 'اللغة',
     pressAction: 'اضغط E أو زر الإجراء للتفاعل',
-    chooseHero: 'اختر بطلك', heroKnight: 'فارس التنين', heroMystic: 'حارسة الأسرار',
-    heroKnightDesc: 'بطل شجاع بدرع جلدي ملكي وسيف مسحور.',
-    heroMysticDesc: 'حارسة سريعة للسحر القديم تحمل عصا زمردية متوهجة.',
     portalLocked: 'اجمع القطع الأثرية المتبقية أو حل اللغز!',
-    controlsText: 'الكمبيوتر: WASD أو الأسهم للحركة، Shift للركض، Space للقفز، E أو ACTION للهجوم وقطع الأشجار، اسحب الفأرة لتدوير الكاميرا. الهاتف: عصا التحكم وأزرار الهجوم والقطع.'
+    controlsText: 'الكمبيوتر: WASD أو الأسهم للحركة، Shift للركض، Space للقفز، E للتفاعل، اسحب الفأرة لتدوير الكاميرا. الهاتف: عصا التحكم والأزرار.'
   },
   fr: {
-    dir: 'ltr', title: 'ÎLE AU TRÉSOR', subtitle: 'LE ROYAUME PERDU • Danat Quiz',
+    dir: 'ltr', title: 'ÎLE AU TRÉSOR', subtitle: 'LE ROYAUME PERDU • Danat Quiz Arcade',
     continue: 'Continuer', newGame: 'Nouvelle Aventure', worlds: 'Mondes & Niveaux',
     inventory: 'Inventaire', achievements: 'Succès', settings: 'Paramètres', howto: 'Comment Jouer',
     back: 'Retour', close: 'Fermer', resume: 'Reprendre', menu: 'Menu Principal', next: 'Niveau Suivant', retry: 'Réessayer',
     pause: 'Pause', victory: 'Niveau Terminé !', defeat: 'Défaite !',
-    coins: 'Pièces d’or', gems: 'Diamants', keys: 'Clés Anciennes', artifacts: 'Artefacts', wood: 'Bois',
+    coins: 'Pièces d’or', gems: 'Diamants', keys: 'Clés Anciennes', artifacts: 'Artefacts',
     graphics: 'Qualité Graphique', music: 'Musique', sfx: 'Effets Sonores', lang: 'Langue',
     pressAction: 'Appuyez sur E / ACTION pour interagir',
-    chooseHero: 'Choisissez votre héros', heroKnight: 'Le Chevalier Dragon', heroMystic: 'La Gardienne Mystique',
-    heroKnightDesc: 'Un champion intrépide en armure de cuir royal, armé d’une épée enchantée.',
-    heroMysticDesc: 'Une gardienne agile de la magie ancienne, munie d’un bâton d’émeraude lumineux.',
     portalLocked: 'Collectez les artefacts ou résolvez l’autel !',
-    controlsText: 'PC : WASD/Flèches bouger, Shift courir, Espace sauter, E/ACTION attaquer et couper les arbres, Glisser souris caméra. Mobile : Joystick virtuel + boutons.'
+    controlsText: 'PC : WASD/Flèches bouger, Shift courir, Espace sauter, E interagir, Glisser souris caméra. Mobile : Joystick virtuel + boutons.'
   }
 };
 
@@ -223,16 +202,10 @@ const NPCS_LINES = [
 
 const SAVE_KEY = 'treasure_island_lost_kingdom_v1';
 const defaultState = {
-  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, choppedTrees: {}, achievements: [],
-  selectedCharacter: null,
+  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, achievements: [],
   settings: { lang: 'en', graphics: 'medium', musicVol: 0.4, sfxVol: 0.7 }
 };
 let save = loadSave();
-const requestedLanguage = new URLSearchParams(window.location.search).get('lang');
-if (requestedLanguage && I18N[requestedLanguage]) {
-  save.settings.lang = requestedLanguage;
-  persistSave();
-}
 
 function loadSave() {
   try {
@@ -257,7 +230,6 @@ function applyLang() {
   document.getElementById('btn-achievements').textContent = t('achievements');
   document.getElementById('btn-settings').textContent = t('settings');
   document.getElementById('btn-howto').textContent = t('howto');
-  document.getElementById('btn-hero').textContent = t('chooseHero');
 }
 
 class AudioManager {
@@ -300,51 +272,10 @@ class AudioManager {
 const audio = new AudioManager();
 
 const canvas = document.getElementById('game-canvas');
-
-function createSafeRenderer(targetCanvas) {
-  const attempts = [
-    { canvas: targetCanvas, antialias: false, alpha: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false, preserveDrawingBuffer: false },
-    { canvas: targetCanvas, antialias: false, alpha: false, failIfMajorPerformanceCaveat: false },
-    { canvas: targetCanvas }
-  ];
-  let lastError = null;
-  for (const opts of attempts) {
-    try {
-      const ctx = targetCanvas.getContext('webgl2', opts) || targetCanvas.getContext('webgl', opts) || targetCanvas.getContext('experimental-webgl', opts);
-      if (ctx) {
-        return new THREE.WebGLRenderer({ ...opts, context: ctx });
-      }
-    } catch (e) {
-      lastError = e;
-    }
-  }
-  throw lastError || new Error('Could not create a WebGL context.');
-}
-
-let renderer;
-let webglAvailable = true;
-try {
-  renderer = createSafeRenderer(canvas);
-} catch (error) {
-  webglAvailable = false;
-  console.error('Treasure Island could not initialize its 3D renderer:', error);
-  const failure = document.createElement('div');
-  failure.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:#0a1420;color:#fff;font:600 16px system-ui;text-align:center';
-  failure.innerHTML = '<div style="max-width:440px"><div style="font-size:42px;margin-bottom:12px">🏝️</div><h2 style="color:#f5c542;margin:0 0 10px">Treasure Island could not start</h2><p style="color:#cbd5e1;line-height:1.5">3D WebGL graphics are disabled or blocked in this browser/iframe. Enable hardware acceleration or open the game in a new tab.</p><button id="treasure-retry" style="margin-top:12px;padding:12px 22px;border:0;border-radius:10px;background:#f5c542;color:#111827;font-weight:800;cursor:pointer">Retry Game</button></div>';
-  document.body.appendChild(failure);
-  document.getElementById('treasure-retry').addEventListener('click', () => window.location.reload());
-}
-
-if (webglAvailable && renderer) {
-  canvas.addEventListener('webglcontextlost', (event) => {
-    event.preventDefault();
-    paused = true;
-    showToast('3D graphics context lost — paused. Reload if screen stays blank.');
-  }, false);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-}
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 300);
@@ -359,7 +290,6 @@ dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d; dirLight.sha
 scene.add(dirLight);
 
 function applyGraphics() {
-  if (!renderer) return;
   const g = save.settings.graphics;
   if (g === 'low') { renderer.setPixelRatio(1); renderer.shadowMap.enabled = false; }
   else if (g === 'medium') { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.shadowMap.enabled = true; }
@@ -371,88 +301,22 @@ let worldGroup = new THREE.Group();
 scene.add(worldGroup);
 
 let playing = false, paused = false, levelNum = 1, hp = 100, levelArtifacts = 0, levelArtifactsTotal = 3, altarSolved = false;
-let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], obstacles = [], portal = null, waterMesh = null, combatEffects = [];
-let weaponGroup = null, heroKind = 'knight';
-const combatState = { cooldown: 0, animation: 0 };
+let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], obstacles = [], portal = null, waterMesh = null;
 
 const player = new THREE.Group();
-let armL, armR, legL, legR;
-function makeMat(color, metalness = 0, roughness = 0.65, emissive = 0x000000) { return new THREE.MeshStandardMaterial({ color, metalness, roughness, emissive, emissiveIntensity: emissive ? 0.35 : 0 }); }
-function addHeroMesh(group, geometry, material, position) { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(...position); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh; }
-function makeHeroArm(x, skin, armor, glove) {
-  const pivot = new THREE.Group(); pivot.position.set(x, 1.72, 0); player.add(pivot);
-  addHeroMesh(pivot, new THREE.CapsuleGeometry(0.17, 0.48, 4, 8), skin, [0, -0.28, 0]);
-  addHeroMesh(pivot, new THREE.SphereGeometry(0.23, 10, 8), armor, [0, -0.05, 0]);
-  addHeroMesh(pivot, new THREE.CapsuleGeometry(0.16, 0.22, 3, 7), glove, [0, -0.62, 0]);
-  return pivot;
-}
-function applyCharacter(type) {
-  player.clear();
-  heroKind = type === 'mystic' ? 'mystic' : 'knight';
-  weaponGroup = null;
-  const knight = type !== 'mystic';
-  const skin = makeMat(knight ? 0xd9a477 : 0xf0c6a5, 0, 0.78);
-  const cloth = makeMat(knight ? 0x173d70 : 0x075b48, 0.12, 0.55);
-  const leather = makeMat(knight ? 0x754321 : 0x51352d, 0, 0.85);
-  const gold = makeMat(0xd6a637, 0.72, 0.28);
-  const metal = makeMat(knight ? 0x9bb5c8 : 0x4adeb2, 0.78, 0.24, knight ? 0x123b62 : 0x064b35);
-  const hair = makeMat(knight ? 0x24170f : 0x71351e, 0, 0.9);
-  const dark = makeMat(0x18202b, 0.05, 0.82);
-  const torso = addHeroMesh(player, new THREE.CapsuleGeometry(0.48, 0.62, 5, 10), cloth, [0, 1.48, 0]); torso.scale.set(1, 1.08, 0.72);
-  addHeroMesh(player, new THREE.SphereGeometry(0.36, 14, 12), skin, [0, 2.38, 0]);
-  addHeroMesh(player, new THREE.SphereGeometry(0.37, 12, 10), hair, [0, 2.58, -0.045]).scale.set(1.02, 0.62, 0.92);
-  if (knight) {
-    addHeroMesh(player, new THREE.ConeGeometry(0.15, 0.48, 8), hair, [-0.2, 2.78, 0.02]).rotation.z = -0.35;
-    addHeroMesh(player, new THREE.ConeGeometry(0.13, 0.38, 8), hair, [0.19, 2.77, 0.02]).rotation.z = 0.35;
-  } else {
-    const pony = addHeroMesh(player, new THREE.SphereGeometry(0.22, 10, 8), hair, [0, 2.47, 0.32]); pony.scale.set(0.8, 1.35, 1.15);
-    for (let i = 0; i < 3; i++) addHeroMesh(player, new THREE.CapsuleGeometry(0.075, 0.42, 3, 6), hair, [-0.31 + i * 0.3, 2.25 - (i % 2) * 0.08, 0.18]);
-  }
-  const eye = makeMat(0x172033, 0, 0.3);
-  addHeroMesh(player, new THREE.SphereGeometry(0.045, 8, 6), eye, [-0.13, 2.39, 0.315]);
-  addHeroMesh(player, new THREE.SphereGeometry(0.045, 8, 6), eye, [0.13, 2.39, 0.315]);
-  addHeroMesh(player, new THREE.BoxGeometry(0.78, 0.13, 0.57), leather, [0, 1.05, 0]);
-  addHeroMesh(player, new THREE.BoxGeometry(0.2, 0.18, 0.62), gold, [0, 1.05, 0]);
-  const chestPlate = addHeroMesh(player, new THREE.SphereGeometry(0.39, 18, 14), knight ? metal : cloth, [0, 1.57, 0.31]);
-  chestPlate.scale.set(1.12, 0.92, 0.34);
-  addHeroMesh(player, new THREE.SphereGeometry(0.105, 12, 10), gold, [0, 1.61, 0.445]);
-  for (const side of [-1, 1]) {
-    const bracer = addHeroMesh(player, new THREE.CylinderGeometry(0.19, 0.16, 0.38, 10), knight ? metal : gold, [side * 0.65, 1.43, 0.02]);
-    bracer.rotation.z = side * -0.18;
-    addHeroMesh(player, new THREE.SphereGeometry(0.2, 12, 10), leather, [side * 0.23, 0.72, 0.12]).scale.set(1.05, 0.72, 1.25);
-  }
-  if (knight) {
-    const helm = addHeroMesh(player, new THREE.SphereGeometry(0.4, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), metal, [0, 2.68, -0.035]);
-    helm.scale.set(1.08, 0.9, 0.95);
-    addHeroMesh(player, new THREE.BoxGeometry(0.48, 0.1, 0.16), gold, [0, 2.42, 0.31]);
-    addHeroMesh(player, new THREE.ConeGeometry(0.09, 0.34, 8), gold, [0, 2.95, -0.02]);
-  } else {
-    addHeroMesh(player, new THREE.TorusGeometry(0.31, 0.045, 8, 18), gold, [0, 2.66, 0.02]).rotation.x = Math.PI / 2;
-    addHeroMesh(player, new THREE.SphereGeometry(0.075, 10, 8), makeMat(0x34d399, 0.2, 0.2, 0x10b981), [0, 2.71, 0.31]);
-  }
-  for (const side of [-1, 1]) { const shoulder = addHeroMesh(player, new THREE.SphereGeometry(0.29, 10, 8), knight ? gold : metal, [side * 0.53, 1.91, 0]); shoulder.scale.set(1.15, 0.72, 1); }
-  addHeroMesh(player, new THREE.OctahedronGeometry(0.16), metal, [0, 1.55, 0.39]);
-  const cape = addHeroMesh(player, new THREE.BoxGeometry(0.88, 1.05, 0.1), knight ? makeMat(0x7f1d32) : makeMat(0x064e3b), [0, 1.35, -0.39]); cape.rotation.x = -0.12;
-  armL = makeHeroArm(-0.61, skin, knight ? gold : metal, leather);
-  armR = makeHeroArm(0.61, skin, knight ? gold : metal, leather);
-  legL = new THREE.Group(); legL.position.set(-0.23, 0.98, 0); player.add(legL);
-  legR = new THREE.Group(); legR.position.set(0.23, 0.98, 0); player.add(legR);
-  for (const pivot of [legL, legR]) { addHeroMesh(pivot, new THREE.CapsuleGeometry(0.17, 0.5, 4, 8), leather, [0, -0.28, 0]); addHeroMesh(pivot, new THREE.BoxGeometry(0.34, 0.2, 0.48), dark, [0, -0.63, 0.1]); }
-  const weapon = new THREE.Group(); weapon.position.set(knight ? 0.83 : -0.83, 1.18, 0.12); weapon.rotation.z = knight ? -0.22 : 0.12; player.add(weapon);
-  weaponGroup = weapon;
-  if (knight) {
-    addHeroMesh(weapon, new THREE.BoxGeometry(0.12, 1.18, 0.09), metal, [0, 0.58, 0]);
-    addHeroMesh(weapon, new THREE.ConeGeometry(0.09, 0.28, 6), metal, [0, 1.3, 0]);
-    addHeroMesh(weapon, new THREE.BoxGeometry(0.5, 0.1, 0.14), gold, [0, 0.08, 0]);
-    addHeroMesh(weapon, new THREE.CylinderGeometry(0.065, 0.065, 0.3, 8), leather, [0, -0.12, 0]);
-  } else {
-    addHeroMesh(weapon, new THREE.CylinderGeometry(0.055, 0.075, 1.8, 8), leather, [0, 0.8, 0]);
-    addHeroMesh(weapon, new THREE.OctahedronGeometry(0.22), metal, [0, 1.78, 0]);
-    addHeroMesh(weapon, new THREE.TorusGeometry(0.24, 0.035, 6, 16), gold, [0, 1.78, 0]);
-  }
-  const glow = addHeroMesh(weapon, new THREE.SphereGeometry(0.12, 10, 8), knight ? makeMat(0x38bdf8, 0.2, 0.2, 0x0284c7) : makeMat(0x34d399, 0.2, 0.2, 0x059669), [0, knight ? 1.25 : 1.78, 0]); glow.scale.setScalar(1.15);
-}
-applyCharacter(save.selectedCharacter || 'knight');
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 });
+const pantsMat = new THREE.MeshStandardMaterial({ color: 0x4b382a, roughness: 0.8 });
+const hatMat = new THREE.MeshStandardMaterial({ color: 0x7c4d25, roughness: 0.8 });
+
+const torso = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.55), bodyMat); torso.position.y = 1.45; torso.castShadow = true; player.add(torso);
+const head = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), skinMat); head.position.y = 2.4; head.castShadow = true; player.add(head);
+const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 12), hatMat); hatBrim.position.y = 2.75; player.add(hatBrim);
+const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.32, 12), hatMat); hatTop.position.y = 2.94; player.add(hatTop);
+const armL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.28), skinMat); armL.position.set(-0.62, 1.45, 0); player.add(armL);
+const armR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.28), skinMat); armR.position.set(0.62, 1.45, 0); player.add(armR);
+const legL = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, 0.34), pantsMat); legL.position.set(-0.24, 0.5, 0); player.add(legL);
+const legR = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, 0.34), pantsMat); legR.position.set(0.24, 0.5, 0); player.add(legR);
 scene.add(player);
 
 const pState = { velY: 0, onGround: true, yaw: 0, camYaw: 0, sprint: false, walkPhase: 0, hitCooldown: 0 };
@@ -469,7 +333,7 @@ function buildLevel(num) {
   worldGroup = new THREE.Group();
   scene.add(worldGroup);
 
-  collectibles = []; enemies = []; npcs = []; altars = []; trees = []; obstacles = []; combatEffects = [];
+  collectibles = []; enemies = []; npcs = []; altars = []; trees = []; obstacles = [];
   portal = null; waterMesh = null;
   levelArtifacts = 0;
   levelArtifactsTotal = 2 + Math.min(4, Math.floor((levelNum - 1) / 10));
@@ -493,10 +357,7 @@ function buildLevel(num) {
     trunk.position.y = 1.9; trunk.castShadow = true; g.add(trunk);
     const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.1 + rand() * 0.8, 3.2, 7), new THREE.MeshStandardMaterial({ color: wCfg.tree }));
     leaves.position.y = 4.3; leaves.castShadow = true; g.add(leaves);
-    const treeKey = `${levelNum}:${i}`;
-    const fallDirection = rand() < 0.5 ? -1 : 1;
-    if (save.choppedTrees && save.choppedTrees[treeKey]) continue;
-    g.position.set(tx, 0, tz); worldGroup.add(g); trees.push({ key: treeKey, mesh: g, x: tx, z: tz, r: 1.05, hp: 3, falling: false, fallProgress: 0, fallDirection });
+    g.position.set(tx, 0, tz); worldGroup.add(g); trees.push({ x: tx, z: tz, r: 0.9 });
   }
 
   for (let i = 0; i < 6; i++) {
@@ -526,7 +387,7 @@ function buildLevel(num) {
     const ex = Math.cos(a) * 15, ez = Math.sin(a) * 15;
     const eMesh = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 1.1), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
     eMesh.position.set(ex, 0.85, ez); eMesh.castShadow = true; worldGroup.add(eMesh);
-    enemies.push({ mesh: eMesh, ox: ex, oz: ez, x: ex, z: ez, hp: 3, dead: false, flash: 0, speed: 2.6 + worldIdx * 0.45, phase: rand() * Math.PI * 2 });
+    enemies.push({ mesh: eMesh, ox: ex, oz: ez, x: ex, z: ez, speed: 2.6 + worldIdx * 0.45, phase: rand() * Math.PI * 2 });
   }
 
   const portalGroup = new THREE.Group();
@@ -556,11 +417,10 @@ function showToast(msg) {
 function updateHUD() {
   const wIdx = Math.floor((levelNum - 1) / 10);
   document.getElementById('hud-level').textContent = `L${levelNum} • ${WORLDS[wIdx].name}`;
-  document.getElementById('hud-objective').textContent = `${t('artifacts')}: ${levelArtifacts}/${levelArtifactsTotal}${!altarSolved ? ' + Altar' : ''} • 🪵 ${save.wood || 0}`;
+  document.getElementById('hud-objective').textContent = `${t('artifacts')}: ${levelArtifacts}/${levelArtifactsTotal}${!altarSolved ? ' + Altar' : ''}`;
   document.getElementById('hud-coins').textContent = save.coins;
   document.getElementById('hud-gems').textContent = save.gems;
   document.getElementById('hud-artifacts').textContent = `${levelArtifacts}/${levelArtifactsTotal}`;
-  document.getElementById('hud-wood').textContent = save.wood || 0;
   document.getElementById('hp-fill').style.width = `${Math.max(0, hp)}%`;
 }
 
@@ -591,60 +451,12 @@ sprintBtn.addEventListener('pointerdown', () => { pState.sprint = true; sprintBt
 window.addEventListener('pointerup', () => { pState.sprint = false; sprintBtn.classList.remove('active'); });
 
 function tryJump() { if (playing && !paused && pState.onGround) { pState.velY = 9.8; pState.onGround = false; audio.jump(); } }
-function spawnCombatBurst(position, color = 0xf5c542, count = 10) {
-  for (let i = 0; i < count; i++) {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.07 + Math.random() * 0.07, 6, 5), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }));
-    mesh.position.copy(position); worldGroup.add(mesh);
-    combatEffects.push({ mesh, vx: (Math.random() - 0.5) * 5, vy: 1.2 + Math.random() * 4, vz: (Math.random() - 0.5) * 5, life: 0.55 + Math.random() * 0.3, maxLife: 0.85 });
-  }
-}
-function performCombatAction() {
-  if (!playing || paused || combatState.cooldown > 0) return;
-  combatState.cooldown = heroKind === 'mystic' ? 0.72 : 0.58;
-  combatState.animation = 0.34;
-  if (weaponGroup) weaponGroup.rotation.x = -0.15;
-  if (armR) armR.rotation.x = -1.15;
-  const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y);
-  let target = null, targetType = null, best = 4.9;
-  for (const enemy of enemies) {
-    if (enemy.dead) continue;
-    const dx = enemy.x - player.position.x, dz = enemy.z - player.position.z, dist = Math.hypot(dx, dz);
-    const facing = dist ? (dx * fx + dz * fz) / dist : 1;
-    if (dist < best && facing > 0.12) { best = dist; target = enemy; targetType = 'enemy'; }
-  }
-  for (const tree of trees) {
-    if (tree.falling || tree.hp <= 0) continue;
-    const dx = tree.x - player.position.x, dz = tree.z - player.position.z, dist = Math.hypot(dx, dz);
-    const facing = dist ? (dx * fx + dz * fz) / dist : 1;
-    if (dist < best && facing > 0.05) { best = dist; target = tree; targetType = 'tree'; }
-  }
-  if (!target) { showToast(heroKind === 'mystic' ? '✨ Magic burst!' : '⚔️ Sword swing!'); return; }
-  if (targetType === 'tree') {
-    target.hp -= 1;
-    spawnCombatBurst(new THREE.Vector3(target.x, 1.8, target.z), heroKind === 'mystic' ? 0x34d399 : 0xc58b52, 8);
-    if (target.hp <= 0) {
-      target.falling = true; target.fallProgress = 0;
-      save.choppedTrees = save.choppedTrees || {}; save.choppedTrees[target.key] = true;
-      save.wood = (save.wood || 0) + 3; persistSave(); updateHUD();
-      showToast('🌳 Tree chopped! +3 Wood'); audio.win();
-    } else { showToast(`🌳 ${target.hp} more hit${target.hp === 1 ? '' : 's'} to chop`); audio.hit(); }
-  } else {
-    target.hp -= heroKind === 'mystic' ? 2 : 1;
-    target.mesh.material.emissive = new THREE.Color(heroKind === 'mystic' ? 0x10b981 : 0xf97316);
-    target.flash = 0.18;
-    spawnCombatBurst(new THREE.Vector3(target.x, 1.1, target.z), heroKind === 'mystic' ? 0x34d399 : 0x93c5fd, 12);
-    if (target.hp <= 0) {
-      target.dead = true; target.mesh.visible = false; save.coins += 15; persistSave(); updateHUD();
-      showToast('Enemy defeated! +15 Gold'); audio.win();
-    } else { showToast(heroKind === 'mystic' ? '✨ Magic strike!' : '⚔️ Direct hit!'); audio.hit(); }
-  }
-}
 function tryInteract() {
   if (!playing || paused) return;
   const px = player.position.x, pz = player.position.z;
   for (const n of npcs) { if (Math.hypot(px - n.x, pz - n.z) < 3.6) { paused = true; openModal(`<h2>NPC</h2><p class="hint-text">${n.text}</p><div class="modal-footer"><button class="btn" id="m-close">${t('close')}</button></div>`); document.getElementById('m-close').onclick = closeModal; return; } }
   for (const a of altars) { if (!a.solved && Math.hypot(px - a.x, pz - a.z) < 3.8) { showPuzzle(a); return; } }
-  performCombatAction();
+  showToast(t('pressAction'));
 }
 function showPuzzle(altar) {
   paused = true; const p = altar.puzzle;
@@ -655,22 +467,7 @@ function showPuzzle(altar) {
 const screenMenu = document.getElementById('screen-menu'), screenModal = document.getElementById('screen-modal'), modalContent = document.getElementById('modal-content');
 function openModal(html) { modalContent.innerHTML = html; screenModal.classList.remove('hidden'); }
 function closeModal() { screenModal.classList.add('hidden'); if (playing) paused = false; }
-function startGame(lvl, heroType = save.selectedCharacter || 'knight') {
-  audio.init(); save.selectedCharacter = heroType === 'mystic' ? 'mystic' : 'knight'; persistSave(); applyCharacter(save.selectedCharacter);
-  screenMenu.classList.add('hidden'); screenModal.classList.add('hidden'); document.getElementById('hud').style.display = 'block'; document.getElementById('mobile-controls').style.display = 'block';
-  playing = true; paused = false; buildLevel(lvl);
-}
-function showCharacterSelect(lvl = save.currentLevel) {
-  const selected = save.selectedCharacter;
-  openModal(`<h2 style="text-align:center">${t('chooseHero')}</h2><p class="subtitle">Choose your adventurer before entering the Lost Kingdom.</p>
-    <div class="hero-select-grid">
-      <button class="hero-card knight" id="pick-knight" type="button">${selected === 'knight' ? '<span class="hero-selected">SELECTED ✓</span>' : ''}<div class="hero-art">🛡️⚔️</div><h3>${t('heroKnight')}</h3><p>${t('heroKnightDesc')}</p></button>
-      <button class="hero-card mystic" id="pick-mystic" type="button">${selected === 'mystic' ? '<span class="hero-selected">SELECTED ✓</span>' : ''}<div class="hero-art">✨🪄</div><h3>${t('heroMystic')}</h3><p>${t('heroMysticDesc')}</p></button>
-    </div><div class="modal-footer"><button class="btn secondary" id="hero-cancel">${t('back')}</button></div>`);
-  document.getElementById('pick-knight').onclick = () => startGame(lvl, 'knight');
-  document.getElementById('pick-mystic').onclick = () => startGame(lvl, 'mystic');
-  document.getElementById('hero-cancel').onclick = () => { screenModal.classList.add('hidden'); if (!playing) screenMenu.classList.remove('hidden'); };
-}
+function startGame(lvl) { audio.init(); screenMenu.classList.add('hidden'); screenModal.classList.add('hidden'); document.getElementById('hud').style.display = 'block'; document.getElementById('mobile-controls').style.display = 'block'; playing = true; paused = false; buildLevel(lvl); }
 function returnToMenu() { playing = false; paused = false; document.getElementById('hud').style.display = 'none'; document.getElementById('mobile-controls').style.display = 'none'; screenModal.classList.add('hidden'); screenMenu.classList.remove('hidden'); }
 function togglePause() {
   if (!playing) return; paused = !paused;
@@ -687,11 +484,11 @@ function openLevels(worldId) {
   const start = worldId * 10 + 1; let grid = '';
   for (let i = start; i < start + 10; i++) { const cls = save.completedLevels.includes(i) ? 'done' : (i === save.currentLevel ? 'current' : ''); grid += `<button class="lvl-btn ${cls}" data-l="${i}">${i}</button>`; }
   openModal(`<h2>${WORLDS[worldId].name}</h2><div class="lvl-grid">${grid}</div><div class="modal-footer"><button class="btn secondary" id="m-back">${t('back')}</button></div>`);
-  document.querySelectorAll('.lvl-btn').forEach(b => b.onclick = () => save.selectedCharacter ? startGame(Number(b.dataset.l)) : showCharacterSelect(Number(b.dataset.l))); document.getElementById('m-back').onclick = openWorlds;
+  document.querySelectorAll('.lvl-btn').forEach(b => b.onclick = () => startGame(Number(b.dataset.l))); document.getElementById('m-back').onclick = openWorlds;
 }
 function openInventory() {
   paused = true;
-  openModal(`<h2>${t('inventory')}</h2><div class="inv-grid"><div class="inv-item">🪙 ${t('coins')}<div class="inv-val">${save.coins}</div></div><div class="inv-item">💎 ${t('gems')}<div class="inv-val">${save.gems}</div></div><div class="inv-item">🗝️ ${t('keys')}<div class="inv-val">${save.keys}</div></div><div class="inv-item">🗿 ${t('artifacts')}<div class="inv-val">${save.artifacts}</div></div><div class="inv-item">🪵 ${t('wood')}<div class="inv-val">${save.wood || 0}</div></div></div><div class="modal-footer"><button class="btn" id="m-close">${t('close')}</button></div>`);
+  openModal(`<h2>${t('inventory')}</h2><div class="inv-grid"><div class="inv-item">🪙 ${t('coins')}<div class="inv-val">${save.coins}</div></div><div class="inv-item">💎 ${t('gems')}<div class="inv-val">${save.gems}</div></div><div class="inv-item">🗝️ ${t('keys')}<div class="inv-val">${save.keys}</div></div><div class="inv-item">🗿 ${t('artifacts')}<div class="inv-val">${save.artifacts}</div></div></div><div class="modal-footer"><button class="btn" id="m-close">${t('close')}</button></div>`);
   document.getElementById('m-close').onclick = closeModal;
 }
 function openAchievements() {
@@ -714,9 +511,8 @@ function openSettings() {
 }
 function openHowTo() { openModal(`<h2>${t('howto')}</h2><p class="hint-text">${t('controlsText')}</p><div class="modal-footer"><button class="btn" id="m-close">${t('close')}</button></div>`); document.getElementById('m-close').onclick = closeModal; }
 
-document.getElementById('btn-continue').onclick = () => save.selectedCharacter ? startGame(save.currentLevel) : showCharacterSelect(save.currentLevel);
-document.getElementById('btn-new').onclick = () => showCharacterSelect(1);
-document.getElementById('btn-hero').onclick = () => showCharacterSelect(save.currentLevel);
+document.getElementById('btn-continue').onclick = () => startGame(save.currentLevel);
+document.getElementById('btn-new').onclick = () => startGame(1);
 document.getElementById('btn-worlds').onclick = openWorlds;
 document.getElementById('btn-inventory').onclick = openInventory;
 document.getElementById('btn-achievements').onclick = openAchievements;
@@ -727,7 +523,6 @@ document.getElementById('btn-hud-pause').onclick = togglePause;
 
 let lastTime = performance.now();
 function animate(now) {
-  if (!webglAvailable || !renderer) return;
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
   if (waterMesh) waterMesh.position.y = -0.8 + Math.sin(now * 0.0018) * 0.16;
@@ -754,34 +549,9 @@ function animate(now) {
     pState.velY -= 25 * dt; player.position.y += pState.velY * dt;
     if (player.position.y <= 0) { player.position.y = 0; pState.velY = 0; pState.onGround = true; }
 
-    for (const o of [...trees.filter(tree => !tree.falling), ...obstacles]) {
+    for (const o of [...trees, ...obstacles]) {
       const dx = player.position.x - o.x, dz = player.position.z - o.z, d = Math.hypot(dx, dz), minD = o.r + 0.55;
       if (d < minD && d > 0.001) { player.position.x = o.x + (dx / d) * minD; player.position.z = o.z + (dz / d) * minD; }
-    }
-    if (combatState.cooldown > 0) combatState.cooldown = Math.max(0, combatState.cooldown - dt);
-    if (combatState.animation > 0) {
-      combatState.animation = Math.max(0, combatState.animation - dt);
-      const phase = 1 - combatState.animation / 0.34;
-      if (weaponGroup) weaponGroup.rotation.x = -Math.sin(phase * Math.PI) * 1.35;
-      if (armR) armR.rotation.x = -Math.sin(phase * Math.PI) * 1.05;
-    } else {
-      if (weaponGroup) weaponGroup.rotation.x *= 0.78;
-      if (armR) armR.rotation.x *= 0.78;
-    }
-    for (const tree of trees) if (tree.falling) {
-      tree.fallProgress = Math.min(1, tree.fallProgress + dt * 1.35);
-      tree.mesh.rotation.z = tree.fallDirection * tree.fallProgress * (Math.PI / 2);
-      if (tree.fallProgress >= 1 && !tree.stump) {
-        const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.55, 0.38, 8), new THREE.MeshStandardMaterial({ color: 0x80502d }));
-        stump.position.set(tree.x, 0.18, tree.z); stump.castShadow = true; worldGroup.add(stump); tree.stump = stump;
-        tree.mesh.visible = false;
-      }
-    }
-    for (let i = combatEffects.length - 1; i >= 0; i--) {
-      const fx = combatEffects[i]; fx.life -= dt;
-      fx.mesh.position.x += fx.vx * dt; fx.mesh.position.y += fx.vy * dt; fx.mesh.position.z += fx.vz * dt;
-      fx.vy -= 8 * dt; fx.mesh.material.opacity = Math.max(0, fx.life / fx.maxLife);
-      if (fx.life <= 0) { worldGroup.remove(fx.mesh); fx.mesh.geometry.dispose(); fx.mesh.material.dispose(); combatEffects.splice(i, 1); }
     }
 
     for (const c of collectibles) {
@@ -795,13 +565,10 @@ function animate(now) {
     }
 
     for (const e of enemies) {
-      if (e.dead) continue;
       const distP = Math.hypot(player.position.x - e.x, player.position.z - e.z);
       if (distP < 11) { e.x += ((player.position.x - e.x) / (distP || 1)) * e.speed * dt; e.z += ((player.position.z - e.z) / (distP || 1)) * e.speed * dt; }
       else { e.phase += dt; e.x = e.ox + Math.cos(e.phase) * 4; e.z = e.oz + Math.sin(e.phase) * 4; }
       e.mesh.position.set(e.x, 0.85, e.z);
-      if (e.flash > 0) { e.flash -= dt; if (e.flash <= 0) e.mesh.material.emissive.setHex(0x000000); }
-      if (e.dead) continue;
       if (distP < 1.5 && pState.hitCooldown <= 0) {
         hp -= 20; pState.hitCooldown = 1.1; audio.hit(); updateHUD();
         if (hp <= 0) { paused = true; openModal(`<h2>${t('defeat')}</h2><div class="modal-footer"><button class="btn" id="d-ret">${t('retry')}</button><button class="btn secondary" id="d-menu">${t('menu')}</button></div>`); document.getElementById('d-ret').onclick = () => startGame(levelNum); document.getElementById('d-menu').onclick = returnToMenu; }
@@ -831,19 +598,9 @@ function animate(now) {
   renderer.render(scene, camera);
 }
 
-window.addEventListener('resize', () => {
-  if (!renderer) return;
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
-applyLang();
-if (webglAvailable && renderer) {
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  buildLevel(save.currentLevel);
-  requestAnimationFrame(animate);
-}
+window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+renderer.setSize(window.innerWidth, window.innerHeight);
+applyLang(); buildLevel(save.currentLevel); requestAnimationFrame(animate);
 </script>
 </body>
 </html>
