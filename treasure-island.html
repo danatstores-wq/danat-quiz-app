@@ -300,8 +300,28 @@ class AudioManager {
 const audio = new AudioManager();
 
 const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+// Use a low-power, non-MSAA context: this game runs inside the quiz app's
+// embedded frame, where high-performance / multisampled contexts can fail.
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: false,
+    alpha: false,
+    powerPreference: 'low-power',
+    failIfMajorPerformanceCaveat: false,
+    preserveDrawingBuffer: false
+  });
+} catch (error) {
+  console.error('Treasure Island could not initialize its 3D renderer:', error);
+  const failure = document.createElement('div');
+  failure.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:#0a1420;color:#fff;font:600 16px system-ui;text-align:center';
+  failure.innerHTML = '<div style="max-width:440px"><div style="font-size:42px;margin-bottom:12px">🏝️</div><h2 style="color:#f5c542;margin:0 0 10px">Treasure Island could not start</h2><p style="color:#cbd5e1;line-height:1.5">The 3D graphics context could not be initialized. Please retry the game.</p><button id="treasure-retry" style="margin-top:12px;padding:12px 22px;border:0;border-radius:10px;background:#f5c542;color:#111827;font-weight:800">Retry Game</button></div>';
+  document.body.appendChild(failure);
+  document.getElementById('treasure-retry').addEventListener('click', () => window.location.reload());
+  throw error;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
