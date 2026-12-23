@@ -382,7 +382,7 @@ function applyCharacter(type) {
   legL = new THREE.Group(); legL.position.set(-0.23, 0.98, 0); player.add(legL);
   legR = new THREE.Group(); legR.position.set(0.23, 0.98, 0); player.add(legR);
   for (const pivot of [legL, legR]) { addHeroMesh(pivot, new THREE.CapsuleGeometry(0.17, 0.5, 4, 8), leather, [0, -0.28, 0]); addHeroMesh(pivot, new THREE.BoxGeometry(0.34, 0.2, 0.48), dark, [0, -0.63, 0.1]); }
-  const weapon = new THREE.Group(); weapon.position.set(knight ? 0.62 : -0.62, 1.18, 0.12); weapon.rotation.z = knight ? -0.22 : 0.12; player.add(weapon); activeWeapon = weapon;
+  const weapon = new THREE.Group(); weapon.position.set(0, -0.68, 0.12); weapon.rotation.z = knight ? -0.22 : 0.12; armR.add(weapon); activeWeapon = weapon;
   if (knight) {
     addHeroMesh(weapon, new THREE.BoxGeometry(0.12, 1.18, 0.09), metal, [0, 0.58, 0]);
     addHeroMesh(weapon, new THREE.ConeGeometry(0.09, 0.28, 6), metal, [0, 1.3, 0]);
@@ -446,7 +446,10 @@ function buildLevel(num) {
     const crown = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 10), new THREE.MeshStandardMaterial({ color: wCfg.tree, roughness: 0.9 })); crown.position.set(0.65, 4.65, 0.15); crown.castShadow = true; g.add(crown);
     g.position.set(tx, 0, tz); worldGroup.add(g);
     const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.72, 12), new THREE.MeshStandardMaterial({ color: 0x8b5a32 })); stump.position.set(tx, 0.36, tz); stump.visible = false; stump.castShadow = true; worldGroup.add(stump);
-    trees.push({ group: g, stump, x: tx, z: tz, r: 0.9, hits: 0, felled: false, phase: rand() * Math.PI * 2 });
+    const treeKey = `${levelNum}:${Math.round(tx)}:${Math.round(tz)}`;
+    const alreadyChopped = (save.choppedTrees || []).includes(treeKey);
+    g.visible = !alreadyChopped; stump.visible = alreadyChopped;
+    trees.push({ group: g, stump, x: tx, z: tz, r: alreadyChopped ? 0 : 0.9, hits: alreadyChopped ? 3 : 0, felled: alreadyChopped, phase: rand() * Math.PI * 2 });
   }
 
   for (let i = 0; i < 6; i++) {
@@ -552,18 +555,20 @@ function tryInteract() {
 function tryCombatAction() {
   if (!playing || paused || attackMotion > 0) return false;
   const px = player.position.x, pz = player.position.z;
-  const reach = 3.5;
-  const targetTree = trees.filter(tree => !tree.felled && Math.hypot(px - tree.x, pz - tree.z) < reach).sort((a,b) => Math.hypot(px-a.x,pz-a.z)-Math.hypot(px-b.x,pz-b.z))[0];
-  const targetEnemy = enemies.filter(enemy => enemy.hp > 0 && Math.hypot(px-enemy.x,pz-enemy.z) < reach).sort((a,b) => Math.hypot(px-a.x,pz-a.z)-Math.hypot(px-b.x,pz-b.z))[0];
-  if (!targetTree && !targetEnemy) return false;
+  const reach = 4.2;
+  const nearbyTree = trees.filter(tree => !tree.felled && Math.hypot(px - tree.x, pz - tree.z) < reach).sort((a,b) => Math.hypot(px-a.x,pz-a.z)-Math.hypot(px-b.x,pz-b.z))[0];
+  const nearbyEnemy = enemies.filter(enemy => enemy.hp > 0 && Math.hypot(px-enemy.x,pz-enemy.z) < reach).sort((a,b) => Math.hypot(px-a.x,pz-a.z)-Math.hypot(px-b.x,pz-b.z))[0];
+  const targetTree = nearbyTree && (!nearbyEnemy || Math.hypot(px-nearbyTree.x,pz-nearbyTree.z) <= Math.hypot(px-nearbyEnemy.x,pz-nearbyEnemy.z)) ? nearbyTree : null;
+  const targetEnemy = targetTree ? null : nearbyEnemy;
+  if (!targetTree && !targetEnemy) { showToast('Move closer to a tree or enemy, then press ACTION.'); return false; }
   attackMotion = 0.42; pState.attackTarget = targetTree || targetEnemy; pState.attackKind = targetTree ? 'tree' : 'enemy';
   if (targetTree) {
     targetTree.hits++;
-    targetTree.group.rotation.z = -0.08 * targetTree.hits;
-    showToast(`Tree hit ${targetTree.hits}/3`);
+    targetTree.group.rotation.z = -0.045 * targetTree.hits;
+    showToast(`Chopping tree: ${targetTree.hits}/3`);
     if (targetTree.hits >= 3) {
-      targetTree.felled = true; targetTree.group.visible = false; targetTree.stump.visible = true;
-      targetTree.r = 0; save.wood = (save.wood || 0) + 3; save.choppedTrees = [...new Set([...(save.choppedTrees || []), `${levelNum}:${Math.round(targetTree.x)}:${Math.round(targetTree.z)}`])];
+      targetTree.felled = true; targetTree.fallProgress = 0; targetTree.r = 0; targetTree.stump.visible = true;
+      save.wood = (save.wood || 0) + 3; save.choppedTrees = [...new Set([...(save.choppedTrees || []), `${levelNum}:${Math.round(targetTree.x)}:${Math.round(targetTree.z)}`])];
       persistSave(); updateHUD(); showToast('Tree chopped! +3 wood'); audio.coin();
     } else audio.hit();
   } else {
@@ -662,13 +667,7 @@ function animate(now) {
 
   if (playing && !paused) {
     if (pState.hitCooldown > 0) pState.hitCooldown -= dt;
-    if (attackMotion > 0) {
-      attackMotion = Math.max(0, attackMotion - dt);
-      const progress = 1 - attackMotion / 0.42;
-      const swingAngle = Math.sin(progress * Math.PI) * 1.85;
-      if (activeWeapon) activeWeapon.rotation.x = swingAngle;
-      if (armR) armR.rotation.x = -swingAngle * 0.45;
-    } else if (activeWeapon) { activeWeapon.rotation.x *= 0.72; if (Math.abs(activeWeapon.rotation.x) < 0.015) activeWeapon.rotation.x = 0; }
+    if (attackMotion > 0) attackMotion = Math.max(0, attackMotion - dt);
     let ix = joyVec.x, iz = joyVec.y;
     if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1; if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
     if (keys['KeyW'] || keys['ArrowUp']) iz -= 1; if (keys['KeyS'] || keys['ArrowDown']) iz += 1;
@@ -682,6 +681,12 @@ function animate(now) {
       pState.walkPhase += dt * speed * 1.4; const swing = Math.sin(pState.walkPhase) * 0.65;
       armL.rotation.x = swing; armR.rotation.x = -swing; legL.rotation.x = -swing; legR.rotation.x = swing;
     } else { armL.rotation.x *= 0.85; armR.rotation.x *= 0.85; legL.rotation.x *= 0.85; legR.rotation.x *= 0.85; }
+    if (attackMotion > 0) {
+      const progress = 1 - attackMotion / 0.42;
+      const swingAngle = Math.sin(progress * Math.PI) * 1.95;
+      armR.rotation.x -= swingAngle * 0.55;
+      if (activeWeapon) activeWeapon.rotation.x = swingAngle;
+    } else if (activeWeapon) { activeWeapon.rotation.x *= 0.72; if (Math.abs(activeWeapon.rotation.x) < 0.015) activeWeapon.rotation.x = 0; }
 
     const rDist = Math.hypot(player.position.x, player.position.z);
     if (rDist > 34) { player.position.x = (player.position.x / rDist) * 34; player.position.z = (player.position.z / rDist) * 34; }
@@ -689,6 +694,13 @@ function animate(now) {
     pState.velY -= 25 * dt; player.position.y += pState.velY * dt;
     if (player.position.y <= 0) { player.position.y = 0; pState.velY = 0; pState.onGround = true; }
 
+    for (const tree of trees) {
+      if (tree.felled && tree.group.visible) {
+        tree.fallProgress = Math.min(1, (tree.fallProgress || 0) + dt * 2.6);
+        tree.group.rotation.z = -tree.fallProgress * 1.42;
+        if (tree.fallProgress >= 1) tree.group.visible = false;
+      }
+    }
     for (const o of [...trees.filter(tree => !tree.felled), ...obstacles]) {
       const dx = player.position.x - o.x, dz = player.position.z - o.z, d = Math.hypot(dx, dz), minD = o.r + 0.55;
       if (d < minD && d > 0.001) { player.position.x = o.x + (dx / d) * minD; player.position.z = o.z + (dz / d) * minD; }
