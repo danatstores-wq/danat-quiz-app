@@ -21,7 +21,7 @@ export default function TreasureIsland({ onBack, language = 'English' }) {
         src={gameUrl}
         className="w-full overflow-hidden rounded-2xl border-2 border-amber-400/70 bg-[#102b2b] shadow-xl"
         style={{ height: 'min(78vh, 900px)', minHeight: '560px' }}
-        allow="autoplay; webgl; webgl2"
+        allow="fullscreen; autoplay; webgl; webgl2"
         allowFullScreen
       />
     </section>
