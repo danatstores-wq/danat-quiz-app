@@ -424,6 +424,61 @@ async function loadEnemyModel(enemy) {
 
 const player = new THREE.Group();
 let armL, armR, legL, legR, activeWeapon = null, attackMotion = 0;
+const heroLoader = new GLTFLoader();
+let heroMixer = null, heroActions = {}, heroActiveAction = null, heroRightArm = null, heroModelLoaded = false, heroLoadToken = 0;
+function setHeroMotion(name) {
+  const next = heroActions[name] || heroActions.idle;
+  if (!next || heroActiveAction === next) return;
+  next.reset().fadeIn(0.2).play();
+  if (heroActiveAction) heroActiveAction.fadeOut(0.2);
+  heroActiveAction = next;
+}
+function addKnightEquipment(model) {
+  const rightHand = model.getObjectByName('Hand_R') || model.getObjectByName('hand_r');
+  const leftHand = model.getObjectByName('Hand_L') || model.getObjectByName('hand_l');
+  if (rightHand) {
+    const sword = new THREE.Group();
+    const silver = makeMat(0xcbd5e1, 0.85, 0.2), gold = makeMat(0xd6a637, 0.75, 0.25), leather = makeMat(0x59351f, 0.05, 0.85);
+    addHeroMesh(sword, new THREE.BoxGeometry(0.075, 0.82, 0.045), silver, [0, 0.48, 0]);
+    addHeroMesh(sword, new THREE.ConeGeometry(0.055, 0.2, 6), silver, [0, 0.99, 0]);
+    addHeroMesh(sword, new THREE.BoxGeometry(0.34, 0.075, 0.09), gold, [0, 0.04, 0]);
+    addHeroMesh(sword, new THREE.CylinderGeometry(0.045, 0.045, 0.25, 8), leather, [0, -0.12, 0]);
+    sword.position.set(0, -0.08, 0.02); sword.rotation.z = -0.18; rightHand.add(sword); activeWeapon = sword;
+  }
+  if (leftHand) {
+    const shield = new THREE.Group();
+    const blue = makeMat(0x174a80, 0.35, 0.35), trim = makeMat(0xe0b544, 0.7, 0.25);
+    const shape = new THREE.Shape(); shape.moveTo(-0.3,0.38); shape.lineTo(0.3,0.38); shape.lineTo(0.27,-0.12); shape.quadraticCurveTo(0,-0.55,-0.27,-0.12); shape.closePath();
+    const plate = new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:0.07,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:0.025,bevelThickness:0.025}),blue); plate.castShadow=true; shield.add(plate);
+    const border = new THREE.Mesh(new THREE.ShapeGeometry(shape),trim); border.position.z=0.075; border.scale.set(0.88,0.9,1); shield.add(border);
+    const emblem = addHeroMesh(shield,new THREE.OctahedronGeometry(0.12),trim,[0,0.02,0.1]);
+    shield.position.set(0,-0.12,0.02); shield.rotation.y=Math.PI; leftHand.add(shield);
+  }
+}
+async function loadKnightHero(token) {
+  try {
+    const gltf = await heroLoader.loadAsync('/images/treasure-island/plate-armour-knight.glb');
+    if (token !== heroLoadToken || !player.parent) return;
+    const model = gltf.scene;
+    model.traverse(o => { if (o.isMesh) { o.castShadow=true; o.receiveShadow=true; } });
+    const bounds = new THREE.Box3().setFromObject(model);
+    const height = Math.max(0.01,bounds.max.y-bounds.min.y);
+    model.scale.setScalar(2.85/height);
+    const scaled = new THREE.Box3().setFromObject(model);
+    model.position.y -= scaled.min.y;
+    addKnightEquipment(model);
+    player.clear(); player.add(model); player.scale.setScalar(1);
+    heroMixer = new THREE.AnimationMixer(model); heroActions={}; heroActiveAction=null;
+    for (const clip of gltf.animations || []) {
+      const n=clip.name.toLowerCase();
+      if(n.includes('idle')) heroActions.idle=heroMixer.clipAction(clip);
+      else if(n.includes('walk')) heroActions.walk=heroMixer.clipAction(clip);
+      else if(n.includes('run')) heroActions.run=heroMixer.clipAction(clip);
+    }
+    heroRightArm=model.getObjectByName('UpperArm_R') || null;
+    heroModelLoaded=true; setHeroMotion('idle');
+  } catch(error) { console.error('Knight model failed to load; keeping fallback hero.',error); }
+}
 function makeMat(color, metalness = 0, roughness = 0.65, emissive = 0x000000) { return new THREE.MeshStandardMaterial({ color, metalness, roughness, emissive, emissiveIntensity: emissive ? 0.35 : 0 }); }
 function addHeroMesh(group, geometry, material, position) { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(...position); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh; }
 function makeHeroArm(x, skin, armor, glove) {
@@ -435,6 +490,7 @@ function makeHeroArm(x, skin, armor, glove) {
   return pivot;
 }
 function applyCharacter(type) {
+  const token = ++heroLoadToken; heroMixer = null; heroActions = {}; heroActiveAction = null; heroRightArm = null; heroModelLoaded = false; activeWeapon = null;
   player.clear();
   const knight = type !== 'mystic';
   const skin = makeMat(knight ? 0xd9a477 : 0xf0c6a5, 0, 0.78);
@@ -502,6 +558,7 @@ function applyCharacter(type) {
   }
   player.scale.setScalar(1.28);
   attackMotion = 0;
+  if (knight) loadKnightHero(token);
 }
 applyCharacter(save.selectedCharacter || 'knight');
 scene.add(player);
@@ -605,14 +662,14 @@ function spawnCollectible(type, x, z) {
   if (type === 'coin') {
     const coin = new THREE.Group();
     const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.13, 32), new THREE.MeshStandardMaterial({ color: 0xd69b16, metalness: 0.82, roughness: 0.28 }));
-    edge.castShadow = true; coin.add(edge);
+    edge.rotation.x = Math.PI / 2; edge.castShadow = true; coin.add(edge);
     const texture = new THREE.TextureLoader().load('/images/treasure-island/danat-coin.png');
     texture.colorSpace = THREE.SRGBColorSpace;
     const faceMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, depthWrite: false });
     const topFace = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), faceMaterial);
-    topFace.rotation.x = -Math.PI / 2; topFace.position.y = 0.071; coin.add(topFace);
+    topFace.position.z = 0.071; coin.add(topFace);
     const bottomFace = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), faceMaterial);
-    bottomFace.rotation.x = Math.PI / 2; bottomFace.position.y = -0.071; coin.add(bottomFace);
+    bottomFace.position.z = -0.071; coin.add(bottomFace);
     coin.traverse(part => { if (part.isMesh) part.castShadow = true; });
     m = coin;
   } else {
@@ -842,13 +899,15 @@ function animate(now) {
       player.position.x += wx * speed * dt; player.position.z += wz * speed * dt;
       pState.yaw = Math.atan2(wx, wz); player.rotation.y = pState.yaw;
       pState.walkPhase += dt * speed * 1.4; const swing = Math.sin(pState.walkPhase) * 0.65;
-      armL.rotation.x = swing; armR.rotation.x = -swing; legL.rotation.x = -swing; legR.rotation.x = swing;
-    } else { armL.rotation.x *= 0.85; armR.rotation.x *= 0.85; legL.rotation.x *= 0.85; legR.rotation.x *= 0.85; }
+      if (!heroModelLoaded) { armL.rotation.x = swing; armR.rotation.x = -swing; legL.rotation.x = -swing; legR.rotation.x = swing; }
+    } else if (!heroModelLoaded) { armL.rotation.x *= 0.85; armR.rotation.x *= 0.85; legL.rotation.x *= 0.85; legR.rotation.x *= 0.85; }
+    if (heroModelLoaded) { setHeroMotion(mag > 0.05 ? (isRunning ? 'run' : 'walk') : 'idle'); if (heroMixer) heroMixer.update(dt); }
     if (attackMotion > 0) {
       const progress = 1 - attackMotion / 0.42;
       const swingAngle = Math.sin(progress * Math.PI) * 1.95;
-      armR.rotation.x -= swingAngle * 0.55;
+      if (!heroModelLoaded) armR.rotation.x -= swingAngle * 0.55;
       if (activeWeapon) activeWeapon.rotation.x = swingAngle;
+      if (heroModelLoaded && heroRightArm) heroRightArm.rotation.x -= swingAngle * 0.55;
     } else if (activeWeapon) { activeWeapon.rotation.x *= 0.72; if (Math.abs(activeWeapon.rotation.x) < 0.015) activeWeapon.rotation.x = 0; }
 
     const rDist = Math.hypot(player.position.x, player.position.z);
