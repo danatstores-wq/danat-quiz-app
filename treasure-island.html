@@ -258,7 +258,7 @@ function applyLang() {
 }
 
 class AudioManager {
-  constructor() { this.ctx = null; this.musicTimer = null; }
+  constructor() { this.ctx = null; this.musicTimer = null; this.stepTimer = null; this.stepMode = null; this.stepToggle = false; this.noiseBuffer = null; }
   init() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -275,6 +275,46 @@ class AudioManager {
     g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
     o.connect(g); g.connect(this.ctx.destination);
     o.start(); o.stop(this.ctx.currentTime + dur);
+  }
+  footstep() {
+    if (!this.ctx || save.settings.sfxVol <= 0.01) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator(), thump = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(this.stepToggle ? 92 : 78, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.085);
+    thump.gain.setValueAtTime(0.0001, now);
+    thump.gain.exponentialRampToValueAtTime((this.stepToggle ? 0.105 : 0.085) * save.settings.sfxVol, now + 0.012);
+    thump.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    osc.connect(thump); thump.connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + 0.12);
+    if (!this.noiseBuffer) {
+      const length = Math.floor(this.ctx.sampleRate * 0.055);
+      this.noiseBuffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    }
+    const noise = this.ctx.createBufferSource(), filter = this.ctx.createBiquadFilter(), grit = this.ctx.createGain();
+    noise.buffer = this.noiseBuffer; filter.type = 'lowpass'; filter.frequency.value = 720;
+    grit.gain.setValueAtTime(0.0001, now);
+    grit.gain.exponentialRampToValueAtTime(0.045 * save.settings.sfxVol, now + 0.008);
+    grit.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+    noise.connect(filter); filter.connect(grit); grit.connect(this.ctx.destination);
+    noise.start(now); noise.stop(now + 0.07);
+    this.stepToggle = !this.stepToggle;
+  }
+  movement(moving, running = false) {
+    if (!moving || !this.ctx || save.settings.sfxVol <= 0.01) { this.stopMovement(); return; }
+    const mode = running ? 'run' : 'walk';
+    if (this.stepMode === mode && this.stepTimer) return;
+    this.stopMovement();
+    this.stepMode = mode;
+    this.footstep();
+    this.stepTimer = setInterval(() => this.footstep(), running ? 265 : 420);
+  }
+  stopMovement() {
+    if (this.stepTimer) clearInterval(this.stepTimer);
+    this.stepTimer = null; this.stepMode = null;
   }
   coin() { this.tone(880, 0.1, 'triangle', 0.22); setTimeout(() => this.tone(1320, 0.15, 'triangle', 0.2), 60); }
   jump() { this.tone(240, 0.14, 'sine', 0.18); }
@@ -503,9 +543,26 @@ function buildLevel(num) {
 }
 
 function spawnCollectible(type, x, z) {
-  let geo = type === 'coin' ? new THREE.CylinderGeometry(0.45, 0.45, 0.14, 14) : (type === 'gem' ? new THREE.OctahedronGeometry(0.5) : new THREE.DodecahedronGeometry(0.75));
-  let mat = type === 'coin' ? new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85 }) : (type === 'gem' ? new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4 }) : new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6 }));
-  const m = new THREE.Mesh(geo, mat); m.position.set(x, 1.1, z); m.castShadow = true; worldGroup.add(m);
+  let m;
+  if (type === 'coin') {
+    const coin = new THREE.Group();
+    const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.13, 32), new THREE.MeshStandardMaterial({ color: 0xd69b16, metalness: 0.82, roughness: 0.28 }));
+    edge.castShadow = true; coin.add(edge);
+    const texture = new THREE.TextureLoader().load('/images/treasure-island/danat-coin.png');
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const faceMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    const topFace = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), faceMaterial);
+    topFace.rotation.x = -Math.PI / 2; topFace.position.y = 0.071; coin.add(topFace);
+    const bottomFace = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), faceMaterial);
+    bottomFace.rotation.x = Math.PI / 2; bottomFace.position.y = -0.071; coin.add(bottomFace);
+    coin.traverse(part => { if (part.isMesh) part.castShadow = true; });
+    m = coin;
+  } else {
+    const geo = type === 'gem' ? new THREE.OctahedronGeometry(0.5) : new THREE.DodecahedronGeometry(0.75);
+    const mat = type === 'gem' ? new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4 }) : new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6 });
+    m = new THREE.Mesh(geo, mat); m.castShadow = true;
+  }
+  m.position.set(x, 1.1, z); worldGroup.add(m);
   collectibles.push({ type, mesh: m, x, z, got: false });
 }
 
@@ -718,7 +775,9 @@ function animate(now) {
       wx += ix * cos + iz * sin;
       wz += -ix * sin + iz * cos;
     }
-    const mag = Math.hypot(wx, wz), speed = (pState.sprint || keys['ShiftLeft'] || keys['ShiftRight']) ? 13 : 8.5;
+    const mag = Math.hypot(wx, wz), isRunning = pState.sprint || keys['ShiftLeft'] || keys['ShiftRight'];
+    const speed = isRunning ? 13 : 8.5;
+    audio.movement(mag > 0.05 && pState.onGround, isRunning);
     if (mag > 0.05) {
       wx /= mag; wz /= mag;
       player.position.x += wx * speed * dt; player.position.z += wz * speed * dt;
@@ -788,6 +847,8 @@ function animate(now) {
         } else showToast(t('portalLocked'));
       }
     }
+  } else {
+    audio.stopMovement();
   }
 
   const camDist = 9.6;
