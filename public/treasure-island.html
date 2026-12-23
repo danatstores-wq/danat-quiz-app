@@ -206,6 +206,11 @@ const defaultState = {
   settings: { lang: 'en', graphics: 'medium', musicVol: 0.4, sfxVol: 0.7 }
 };
 let save = loadSave();
+const requestedLanguage = new URLSearchParams(window.location.search).get('lang');
+if (requestedLanguage && I18N[requestedLanguage]) {
+  save.settings.lang = requestedLanguage;
+  persistSave();
+}
 
 function loadSave() {
   try {
