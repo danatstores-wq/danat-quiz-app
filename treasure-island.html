@@ -39,8 +39,6 @@
 
   /* Mobile Controls */
   #mobile-controls { position: fixed; inset: 0; pointer-events: none; z-index: 12; display: none; }
-  #joystick-zone { position: fixed; bottom: 26px; left: 26px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 2px solid rgba(245,197,66,0.35); pointer-events: auto; }
-  #joystick-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin-left: -27px; margin-top: -27px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #ffe07d, #c9971c); box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
   .action-pad { position: fixed; bottom: 26px; right: 26px; display: grid; grid-template-columns: 64px 64px; gap: 12px; pointer-events: auto; }
   .pad-btn { width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.3); background: rgba(15,23,42,0.72); color: #fff; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(6px); }
   .pad-btn:active, .pad-btn.active { background: rgba(245,197,66,0.85); color: #111; transform: scale(0.94); }
@@ -116,7 +114,6 @@
 
 <!-- Mobile Controls -->
 <div id="mobile-controls">
-  <div id="joystick-zone"><div id="joystick-knob"></div></div>
   <div class="action-pad">
     <button class="pad-btn" id="btn-sprint">RUN</button>
     <button class="pad-btn pad-jump" id="btn-jump">JUMP</button>
@@ -164,7 +161,7 @@ const I18N = {
     heroKnightDesc: 'A fearless island champion in royal leather armor, carrying an enchanted sword.',
     heroMysticDesc: 'A swift guardian of ancient magic, carrying a glowing emerald staff.',
     portalLocked: 'Collect remaining artifacts or solve the altar!',
-    controlsText: 'Desktop: WASD / Arrow Keys to move, Shift to sprint, Space to jump, E to interact, Drag mouse to rotate camera. Mobile: Virtual Joystick + RUN / JUMP / ACTION buttons.'
+    controlsText: 'Desktop: WASD / Arrow Keys to move, Shift to sprint, Space to jump, E to interact, Drag mouse to rotate camera. Mobile: Tap or drag anywhere on the game screen to move; use RUN / JUMP / ACTION buttons.'
   },
   ar: {
     dir: 'rtl', title: 'جزيرة الكنز', subtitle: 'المملكة المفقودة • دانت كويز',
@@ -179,7 +176,7 @@ const I18N = {
     heroKnightDesc: 'بطل شجاع بدرع جلدي ملكي وسيف مسحور.',
     heroMysticDesc: 'حارسة سريعة للسحر القديم تحمل عصا زمردية متوهجة.',
     portalLocked: 'اجمع القطع الأثرية المتبقية أو حل اللغز!',
-    controlsText: 'الكمبيوتر: WASD أو الأسهم للحركة، Shift للركض، Space للقفز، E للتفاعل، اسحب الفأرة لتدوير الكاميرا. الهاتف: عصا التحكم والأزرار.'
+    controlsText: 'الكمبيوتر: WASD أو الأسهم للحركة، Shift للركض، Space للقفز، E للتفاعل، اسحب الفأرة لتدوير الكاميرا. الهاتف: المس الشاشة أو اسحب إصبعك لتوجيه حركة البطل، واستخدم أزرار الركض والقفز والإجراء.'
   },
   fr: {
     dir: 'ltr', title: 'ÎLE AU TRÉSOR', subtitle: 'LE ROYAUME PERDU • Danat Quiz',
@@ -194,7 +191,7 @@ const I18N = {
     heroKnightDesc: 'Un champion intrépide en armure de cuir royal, armé d’une épée enchantée.',
     heroMysticDesc: 'Une gardienne agile de la magie ancienne, munie d’un bâton d’émeraude lumineux.',
     portalLocked: 'Collectez les artefacts ou résolvez l’autel !',
-    controlsText: 'PC : WASD/Flèches bouger, Shift courir, Espace sauter, E interagir, Glisser souris caméra. Mobile : Joystick virtuel + boutons.'
+    controlsText: 'PC : WASD/Flèches bouger, Shift courir, Espace sauter, E interagir, Glisser souris caméra. Mobile : Touchez ou faites glisser votre doigt sur l’écran pour déplacer le héros ; utilisez les boutons COURIR / SAUTER / ACTION.'
   }
 };
 
@@ -369,9 +366,18 @@ function applyCharacter(type) {
     for (let i = 0; i < 3; i++) addHeroMesh(player, new THREE.CapsuleGeometry(0.075, 0.42, 3, 6), hair, [-0.31 + i * 0.3, 2.25 - (i % 2) * 0.08, 0.18]);
   }
   const eye = makeMat(0x172033, 0, 0.3);
-  addHeroMesh(player, new THREE.SphereGeometry(0.045, 8, 6), eye, [-0.13, 2.39, 0.315]);
-  addHeroMesh(player, new THREE.SphereGeometry(0.045, 8, 6), eye, [0.13, 2.39, 0.315]);
+  addHeroMesh(player, new THREE.SphereGeometry(0.045, 10, 8), eye, [-0.13, 2.39, 0.315]);
+  addHeroMesh(player, new THREE.SphereGeometry(0.045, 10, 8), eye, [0.13, 2.39, 0.315]);
+  addHeroMesh(player, new THREE.SphereGeometry(0.055, 10, 8), skin, [0, 2.31, 0.34]);
   addHeroMesh(player, new THREE.SphereGeometry(0.075, 10, 8), knight ? gold : metal, [0, 2.05, 0.32]);
+  if (knight) {
+    const helmet = addHeroMesh(player, new THREE.SphereGeometry(0.35, 20, 14), metal, [0, 2.67, -0.035]);
+    helmet.scale.set(1.08, 0.66, 1.02);
+    addHeroMesh(player, new THREE.BoxGeometry(0.62, 0.09, 0.12), gold, [0, 2.48, 0.285]);
+    for (const side of [-1, 1]) addHeroMesh(player, new THREE.BoxGeometry(0.13, 0.28, 0.17), metal, [side * 0.27, 2.34, 0.13]);
+    const plume = addHeroMesh(player, new THREE.ConeGeometry(0.12, 0.42, 10), makeMat(0x9f2438), [0, 2.98, -0.06]);
+    plume.rotation.z = -0.12;
+  }
   const belt = addHeroMesh(player, new THREE.CylinderGeometry(0.43, 0.43, 0.16, 16), leather, [0, 1.04, 0]); belt.scale.z = 0.78;
   addHeroMesh(player, new THREE.BoxGeometry(0.19, 0.2, 0.08), gold, [0, 1.05, 0.36]);
   for (const side of [-1, 1]) { const pauldron = addHeroMesh(player, new THREE.SphereGeometry(0.27, 16, 12), knight ? gold : metal, [side * 0.51, 1.91, 0]); pauldron.scale.set(1.2, 0.7, 1.05); }
@@ -400,6 +406,7 @@ function applyCharacter(type) {
   } else {
     for (let i = 0; i < 3; i++) addHeroMesh(weapon, new THREE.TorusGeometry(0.13 + i * 0.055, 0.018, 6, 14), gold, [0, 1.78, 0]).rotation.x = Math.PI / 2;
   }
+  player.scale.setScalar(1.28);
   attackMotion = 0;
 }
 applyCharacter(save.selectedCharacter || 'knight');
@@ -521,22 +528,48 @@ const keys = {};
 window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') tryJump(); if (e.code === 'KeyE') tryInteract(); if (e.code === 'Escape' && playing) togglePause(); });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-let dragging = false, lastX = 0;
-canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; });
-window.addEventListener('pointerup', () => { dragging = false; });
-window.addEventListener('pointermove', e => { if (dragging && playing && !paused) { pState.camYaw -= (e.clientX - lastX) * 0.006; lastX = e.clientX; } });
+let dragging = false, lastX = 0, touchMovePointerId = null, moveTarget = null;
+const moveRaycaster = new THREE.Raycaster();
+const movePointer = new THREE.Vector2();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const groundHit = new THREE.Vector3();
 
-const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
-let joyVec = { x: 0, y: 0 }, joyActive = false;
-joyZone.addEventListener('pointerdown', e => { joyActive = true; updateJoy(e); });
-window.addEventListener('pointermove', e => { if (joyActive) updateJoy(e); });
-window.addEventListener('pointerup', () => { joyActive = false; joyVec.x = 0; joyVec.y = 0; joyKnob.style.transform = 'translate(0px, 0px)'; });
-function updateJoy(e) {
-  const r = joyZone.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  let dx = e.clientX - cx, dy = e.clientY - cy; const max = r.width / 2 - 10, dist = Math.hypot(dx, dy);
-  if (dist > max) { dx = dx / dist * max; dy = dy / dist * max; }
-  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`; joyVec.x = dx / max; joyVec.y = dy / max;
+function setTouchMoveTarget(e) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  movePointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  movePointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  moveRaycaster.setFromCamera(movePointer, camera);
+  if (moveRaycaster.ray.intersectPlane(groundPlane, groundHit)) {
+    const distance = Math.hypot(groundHit.x, groundHit.z);
+    const limit = 33.5;
+    const scale = distance > limit ? limit / distance : 1;
+    moveTarget = { x: groundHit.x * scale, z: groundHit.z * scale };
+  }
 }
+
+canvas.addEventListener('pointerdown', e => {
+  if (!playing || paused) return;
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+    touchMovePointerId = e.pointerId;
+    if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+    setTouchMoveTarget(e);
+  } else { dragging = true; lastX = e.clientX; }
+});
+window.addEventListener('pointerup', e => {
+  if (e.pointerId === touchMovePointerId) touchMovePointerId = null;
+  if (e.pointerType !== 'touch' && e.pointerType !== 'pen') dragging = false;
+});
+window.addEventListener('pointercancel', e => {
+  if (e.pointerId === touchMovePointerId) touchMovePointerId = null;
+  dragging = false;
+});
+window.addEventListener('pointermove', e => {
+  if (e.pointerId === touchMovePointerId && playing && !paused) setTouchMoveTarget(e);
+  else if (dragging && playing && !paused && e.pointerType !== 'touch' && e.pointerType !== 'pen') {
+    pState.camYaw -= (e.clientX - lastX) * 0.006;
+    lastX = e.clientX;
+  }
+});
 document.getElementById('btn-jump').addEventListener('pointerdown', tryJump);
 document.getElementById('btn-action').addEventListener('pointerdown', tryInteract);
 const sprintBtn = document.getElementById('btn-sprint');
@@ -668,14 +701,26 @@ function animate(now) {
   if (playing && !paused) {
     if (pState.hitCooldown > 0) pState.hitCooldown -= dt;
     if (attackMotion > 0) attackMotion = Math.max(0, attackMotion - dt);
-    let ix = joyVec.x, iz = joyVec.y;
+    let wx = 0, wz = 0;
+    if (moveTarget) {
+      const dx = moveTarget.x - player.position.x, dz = moveTarget.z - player.position.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance < 0.42) moveTarget = null;
+      else { wx += dx / distance; wz += dz / distance; }
+    }
+    let ix = 0, iz = 0;
     if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1; if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
     if (keys['KeyW'] || keys['ArrowUp']) iz -= 1; if (keys['KeyS'] || keys['ArrowDown']) iz += 1;
-    const mag = Math.hypot(ix, iz), speed = (pState.sprint || keys['ShiftLeft'] || keys['ShiftRight']) ? 13 : 8.5;
-    if (mag > 0.05) {
-      ix /= mag; iz /= mag;
+    const keyMag = Math.hypot(ix, iz);
+    if (keyMag > 0.05) {
+      ix /= keyMag; iz /= keyMag;
       const sin = Math.sin(pState.camYaw), cos = Math.cos(pState.camYaw);
-      const wx = ix * cos + iz * sin, wz = -ix * sin + iz * cos;
+      wx += ix * cos + iz * sin;
+      wz += -ix * sin + iz * cos;
+    }
+    const mag = Math.hypot(wx, wz), speed = (pState.sprint || keys['ShiftLeft'] || keys['ShiftRight']) ? 13 : 8.5;
+    if (mag > 0.05) {
+      wx /= mag; wz /= mag;
       player.position.x += wx * speed * dt; player.position.z += wz * speed * dt;
       pState.yaw = Math.atan2(wx, wz); player.rotation.y = pState.yaw;
       pState.walkPhase += dt * speed * 1.4; const swing = Math.sin(pState.walkPhase) * 0.65;
@@ -745,9 +790,9 @@ function animate(now) {
     }
   }
 
-  const camDist = 11.5;
-  camera.position.lerp(new THREE.Vector3(player.position.x + Math.sin(pState.camYaw) * camDist, player.position.y + 6.2, player.position.z + Math.cos(pState.camYaw) * camDist), 0.12);
-  camera.lookAt(player.position.x, player.position.y + 1.8, player.position.z);
+  const camDist = 9.6;
+  camera.position.lerp(new THREE.Vector3(player.position.x + Math.sin(pState.camYaw) * camDist, player.position.y + 5.5, player.position.z + Math.cos(pState.camYaw) * camDist), 0.14);
+  camera.lookAt(player.position.x, player.position.y + 2.05, player.position.z);
   renderer.render(scene, camera);
 }
 
