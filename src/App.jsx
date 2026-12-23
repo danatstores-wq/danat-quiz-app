@@ -2142,10 +2142,12 @@ export default function App() {
                   aria-label="Play Treasure Island 3D"
                   className="group relative aspect-square w-full rounded-2xl border-[4px] border-amber-300 bg-gradient-to-br from-yellow-200 via-amber-500 to-yellow-700 p-[3px] shadow-[0_0_0_2px_rgba(120,75,12,0.9),0_0_24px_rgba(251,191,36,0.55)] transition duration-200 hover:-translate-y-1 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200"
                 >
-                  <span className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-[10px] bg-gradient-to-br from-[#075e55] via-[#123b35] to-[#18213a] text-amber-100">
-                    <span className="text-5xl">🏝️</span>
-                    <span className="text-center text-sm font-black">TREASURE ISLAND</span>
-                    <span className="text-[10px] font-bold text-amber-300">3D · 50 LEVELS</span>
+                  <span className="block h-full w-full overflow-hidden rounded-[10px] bg-[#102b2b]">
+                    <img
+                      src={`${import.meta.env.BASE_URL}images/treasure-island/treasure-island.png`}
+                      alt="Treasure Island"
+                      className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.06]"
+                    />
                   </span>
                 </button>
               </div>
