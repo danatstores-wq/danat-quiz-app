@@ -146,6 +146,8 @@
 
 <script type="module">
 import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'https://unpkg.com/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 
 const I18N = {
   en: {
@@ -367,6 +369,50 @@ scene.add(worldGroup);
 
 let playing = false, paused = false, levelNum = 1, hp = 100, levelArtifacts = 0, levelArtifactsTotal = 3, altarSolved = false;
 let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], obstacles = [], portal = null, waterMesh = null;
+const enemyLoader = new GLTFLoader();
+const enemyAssetCache = new Map();
+function getEnemyAsset(type) {
+  if (!enemyAssetCache.has(type)) {
+    const path = type === 'boar' ? '/images/treasure-island/war-boar.glb' : '/images/treasure-island/orc-cook.glb';
+    enemyAssetCache.set(type, enemyLoader.loadAsync(path));
+  }
+  return enemyAssetCache.get(type);
+}
+function setEnemyAction(enemy, name) {
+  if (!enemy.actions || !enemy.actions[name] || enemy.activeAction === enemy.actions[name]) return;
+  const next = enemy.actions[name]; next.reset().fadeIn(0.18).play();
+  if (enemy.activeAction) enemy.activeAction.fadeOut(0.18);
+  enemy.activeAction = next;
+}
+async function loadEnemyModel(enemy) {
+  try {
+    const gltf = await getEnemyAsset(enemy.type);
+    if (!enemies.includes(enemy) || enemy.hp <= 0) return;
+    const model = cloneSkeleton(gltf.scene);
+    model.traverse(obj => {
+      if (!obj.isMesh) return;
+      obj.castShadow = true; obj.receiveShadow = true;
+      if (Array.isArray(obj.material)) obj.material = obj.material.map(m => m.clone());
+      else if (obj.material) obj.material = obj.material.clone();
+    });
+    const bounds = new THREE.Box3().setFromObject(model);
+    const height = Math.max(0.01, bounds.max.y - bounds.min.y);
+    model.scale.setScalar((enemy.type === 'boar' ? 1.45 : 2.35) / height);
+    const scaledBounds = new THREE.Box3().setFromObject(model);
+    model.position.y -= scaledBounds.min.y;
+    enemy.mesh.remove(enemy.placeholder); enemy.mesh.add(model); enemy.model = model;
+    enemy.mixer = new THREE.AnimationMixer(model); enemy.actions = {};
+    for (const clip of gltf.animations || []) {
+      const key = clip.name.toLowerCase();
+      if (key.includes('idle')) enemy.actions.idle = enemy.mixer.clipAction(clip);
+      else if (key.includes('walk')) enemy.actions.walk = enemy.mixer.clipAction(clip);
+      else if (key.includes('run')) enemy.actions.run = enemy.mixer.clipAction(clip);
+      else if (key.includes('attack')) enemy.actions.attack = enemy.mixer.clipAction(clip);
+      else if (key.includes('hurt')) enemy.actions.hurt = enemy.mixer.clipAction(clip);
+    }
+    setEnemyAction(enemy, enemy.type === 'boar' ? 'walk' : 'idle');
+  } catch (error) { console.error(`Could not load ${enemy.type} enemy model:`, error); }
+}
 
 const player = new THREE.Group();
 let armL, armR, legL, legR, activeWeapon = null, attackMotion = 0;
@@ -524,9 +570,13 @@ function buildLevel(num) {
   for (let i = 0; i < 2 + Math.floor(levelNum / 8); i++) {
     const a = (i / (2 + Math.floor(levelNum / 8))) * Math.PI * 2;
     const ex = Math.cos(a) * 15, ez = Math.sin(a) * 15;
-    const eMesh = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 1.1), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
-    eMesh.position.set(ex, 0.85, ez); eMesh.castShadow = true; worldGroup.add(eMesh);
-    enemies.push({ mesh: eMesh, ox: ex, oz: ez, x: ex, z: ez, hp: 3, speed: 2.6 + worldIdx * 0.45, phase: rand() * Math.PI * 2 });
+    const type = i % 2 === 0 ? 'orc' : 'boar';
+    const enemyRoot = new THREE.Group();
+    const placeholder = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 1.1), new THREE.MeshStandardMaterial({ color: type === 'boar' ? 0x8b5e34 : 0x64748b }));
+    placeholder.position.y = 0.8; placeholder.castShadow = true; enemyRoot.add(placeholder);
+    enemyRoot.position.set(ex, 0, ez); worldGroup.add(enemyRoot);
+    const enemy = { type, mesh: enemyRoot, placeholder, model: null, mixer: null, actions: null, activeAction: null, ox: ex, oz: ez, x: ex, z: ez, hp: type === 'boar' ? 4 : 3, speed: (type === 'boar' ? 3.25 : 2.6) + worldIdx * 0.4, phase: rand() * Math.PI * 2 };
+    enemies.push(enemy); loadEnemyModel(enemy);
   }
 
   const portalGroup = new THREE.Group();
@@ -662,8 +712,9 @@ function tryCombatAction() {
       persistSave(); updateHUD(); showToast('Tree chopped! +3 wood'); audio.coin();
     } else audio.hit();
   } else {
-    targetEnemy.hp -= 1; targetEnemy.mesh.material.color.setHex(0xfca5a5); targetEnemy.mesh.scale.setScalar(0.82);
-    setTimeout(() => { if (targetEnemy.mesh) { targetEnemy.mesh.material.color.setHex(0xdc2626); targetEnemy.mesh.scale.setScalar(1); } }, 130);
+    targetEnemy.hp -= 1; targetEnemy.mesh.scale.setScalar(0.88);
+    if (targetEnemy.actions && targetEnemy.actions.hurt) setEnemyAction(targetEnemy, 'hurt');
+    setTimeout(() => { if (targetEnemy.mesh) targetEnemy.mesh.scale.setScalar(1); }, 150);
     if (targetEnemy.hp <= 0) { targetEnemy.mesh.visible = false; save.coins += 5; persistSave(); updateHUD(); showToast('Enemy defeated! +5 coins'); }
     else showToast('Hit!');
     audio.hit();
@@ -822,12 +873,17 @@ function animate(now) {
 
     for (const e of enemies) {
       if (e.hp <= 0) continue;
-      const distP = Math.hypot(player.position.x - e.x, player.position.z - e.z);
-      if (distP < 11) { e.x += ((player.position.x - e.x) / (distP || 1)) * e.speed * dt; e.z += ((player.position.z - e.z) / (distP || 1)) * e.speed * dt; }
-      else { e.phase += dt; e.x = e.ox + Math.cos(e.phase) * 4; e.z = e.oz + Math.sin(e.phase) * 4; }
-      e.mesh.position.set(e.x, 0.85, e.z);
-      if (distP < 1.5 && pState.hitCooldown <= 0) {
-        hp -= 20; pState.hitCooldown = 1.1; audio.hit(); updateHUD();
+      const dx = player.position.x - e.x, dz = player.position.z - e.z;
+      const distP = Math.hypot(dx, dz);
+      if (distP < 11) {
+        const chargeBoost = e.type === 'boar' && distP > 2.2 ? 1.85 : 1;
+        e.x += (dx / (distP || 1)) * e.speed * chargeBoost * dt; e.z += (dz / (distP || 1)) * e.speed * chargeBoost * dt;
+        setEnemyAction(e, e.type === 'boar' ? 'walk' : (distP < 2.4 ? 'attack' : (distP > 6 ? 'run' : 'walk')));
+      } else { e.phase += dt; e.x = e.ox + Math.cos(e.phase) * 4; e.z = e.oz + Math.sin(e.phase) * 4; setEnemyAction(e, e.type === 'boar' ? 'walk' : 'idle'); }
+      e.mesh.position.set(e.x, 0, e.z); e.mesh.rotation.y = Math.atan2(dx, dz);
+      if (e.mixer) e.mixer.update(dt);
+      if (distP < 1.65 && pState.hitCooldown <= 0) {
+        hp -= e.type === 'boar' ? 25 : 20; pState.hitCooldown = 1.1; audio.hit(); updateHUD();
         if (hp <= 0) { paused = true; openModal(`<h2>${t('defeat')}</h2><div class="modal-footer"><button class="btn" id="d-ret">${t('retry')}</button><button class="btn secondary" id="d-menu">${t('menu')}</button></div>`); document.getElementById('d-ret').onclick = () => startGame(levelNum); document.getElementById('d-menu').onclick = returnToMenu; }
       }
     }
