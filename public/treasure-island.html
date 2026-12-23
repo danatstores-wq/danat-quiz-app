@@ -374,7 +374,7 @@ function applyCharacter(type) {
   addHeroMesh(player, new THREE.SphereGeometry(0.075, 10, 8), knight ? gold : metal, [0, 2.05, 0.32]);
   const belt = addHeroMesh(player, new THREE.CylinderGeometry(0.43, 0.43, 0.16, 16), leather, [0, 1.04, 0]); belt.scale.z = 0.78;
   addHeroMesh(player, new THREE.BoxGeometry(0.19, 0.2, 0.08), gold, [0, 1.05, 0.36]);
-  for (const side of [-1, 1]) { const pauldron = addHeroMesh(player, new THREE.SphereGeometry(0.27, 16, 12), knight ? gold : metal, [side * 0.51, 1.91, 0]); pauldron.scale.set(1.2, 0.7, 1.05]; }
+  for (const side of [-1, 1]) { const pauldron = addHeroMesh(player, new THREE.SphereGeometry(0.27, 16, 12), knight ? gold : metal, [side * 0.51, 1.91, 0]); pauldron.scale.set(1.2, 0.7, 1.05); }
   addHeroMesh(player, new THREE.OctahedronGeometry(0.13), knight ? metal : gold, [0, 1.59, 0.43]);
   const cape = addHeroMesh(player, new THREE.BoxGeometry(0.88, 1.05, 0.1), knight ? makeMat(0x7f1d32) : makeMat(0x064e3b), [0, 1.35, -0.39]); cape.rotation.x = -0.12;
   armL = makeHeroArm(-0.61, skin, knight ? gold : metal, leather);
