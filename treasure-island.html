@@ -101,6 +101,7 @@
         <span>🪙 <span id="hud-coins">0</span></span>
         <span>💎 <span id="hud-gems">0</span></span>
         <span>🗿 <span id="hud-artifacts">0/3</span></span>
+        <span>🪵 <span id="hud-wood">0</span></span>
       </div>
       <div class="hp-bar"><div class="hp-fill" id="hp-fill"></div></div>
     </div>
@@ -222,7 +223,7 @@ const NPCS_LINES = [
 
 const SAVE_KEY = 'treasure_island_lost_kingdom_v1';
 const defaultState = {
-  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, achievements: [],
+  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, choppedTrees: [], achievements: [],
   selectedCharacter: null,
   settings: { lang: 'en', graphics: 'medium', musicVol: 0.4, sfxVol: 0.7 }
 };
@@ -331,14 +332,15 @@ let playing = false, paused = false, levelNum = 1, hp = 100, levelArtifacts = 0,
 let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], obstacles = [], portal = null, waterMesh = null;
 
 const player = new THREE.Group();
-let armL, armR, legL, legR;
+let armL, armR, legL, legR, activeWeapon = null, attackMotion = 0;
 function makeMat(color, metalness = 0, roughness = 0.65, emissive = 0x000000) { return new THREE.MeshStandardMaterial({ color, metalness, roughness, emissive, emissiveIntensity: emissive ? 0.35 : 0 }); }
 function addHeroMesh(group, geometry, material, position) { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(...position); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh; }
 function makeHeroArm(x, skin, armor, glove) {
-  const pivot = new THREE.Group(); pivot.position.set(x, 1.72, 0); player.add(pivot);
-  addHeroMesh(pivot, new THREE.CapsuleGeometry(0.17, 0.48, 4, 8), skin, [0, -0.28, 0]);
-  addHeroMesh(pivot, new THREE.SphereGeometry(0.23, 10, 8), armor, [0, -0.05, 0]);
-  addHeroMesh(pivot, new THREE.CapsuleGeometry(0.16, 0.22, 3, 7), glove, [0, -0.62, 0]);
+  const pivot = new THREE.Group(); pivot.position.set(x, 1.78, 0); player.add(pivot);
+  const upper = addHeroMesh(pivot, new THREE.CapsuleGeometry(0.145, 0.43, 6, 12), skin, [0, -0.25, 0]); upper.rotation.z = x < 0 ? -0.08 : 0.08;
+  const vambrace = addHeroMesh(pivot, new THREE.CapsuleGeometry(0.19, 0.28, 5, 10), armor, [0, -0.48, 0.015]);
+  vambrace.rotation.z = x < 0 ? -0.08 : 0.08;
+  addHeroMesh(pivot, new THREE.SphereGeometry(0.17, 12, 10), glove, [0, -0.69, 0.02]);
   return pivot;
 }
 function applyCharacter(type) {
@@ -351,9 +353,14 @@ function applyCharacter(type) {
   const metal = makeMat(knight ? 0x9bb5c8 : 0x4adeb2, 0.78, 0.24, knight ? 0x123b62 : 0x064b35);
   const hair = makeMat(knight ? 0x24170f : 0x71351e, 0, 0.9);
   const dark = makeMat(0x18202b, 0.05, 0.82);
-  const torso = addHeroMesh(player, new THREE.CapsuleGeometry(0.48, 0.62, 5, 10), cloth, [0, 1.48, 0]); torso.scale.set(1, 1.08, 0.72);
-  addHeroMesh(player, new THREE.SphereGeometry(0.36, 14, 12), skin, [0, 2.38, 0]);
-  addHeroMesh(player, new THREE.SphereGeometry(0.37, 12, 10), hair, [0, 2.58, -0.045]).scale.set(1.02, 0.62, 0.92);
+  const torso = addHeroMesh(player, new THREE.CapsuleGeometry(0.43, 0.66, 8, 14), cloth, [0, 1.48, 0]); torso.scale.set(1, 1.05, 0.82);
+  addHeroMesh(player, new THREE.SphereGeometry(0.31, 18, 14), skin, [0, 2.43, 0.025]);
+  addHeroMesh(player, new THREE.SphereGeometry(0.325, 16, 12), hair, [0, 2.62, -0.055]).scale.set(1.04, 0.62, 0.96);
+  const neck = addHeroMesh(player, new THREE.CylinderGeometry(0.13, 0.15, 0.2, 12), skin, [0, 2.13, 0]);
+  const chest = addHeroMesh(player, new THREE.SphereGeometry(0.39, 18, 12), knight ? gold : metal, [0, 1.67, 0.29]); chest.scale.set(1.05, 0.76, 0.34);
+  addHeroMesh(player, new THREE.CapsuleGeometry(0.055, 0.38, 4, 8), knight ? metal : gold, [0, 1.68, 0.405]);
+  for (const side of [-1, 1]) { const plate = addHeroMesh(player, new THREE.SphereGeometry(0.24, 14, 10), knight ? gold : metal, [side * 0.35, 1.86, 0.04]); plate.scale.set(1.15, 0.72, 0.95); }
+  addHeroMesh(player, new THREE.ConeGeometry(0.105, 0.22, 8), dark, [0, 2.26, 0.27]);
   if (knight) {
     addHeroMesh(player, new THREE.ConeGeometry(0.15, 0.48, 8), hair, [-0.2, 2.78, 0.02]).rotation.z = -0.35;
     addHeroMesh(player, new THREE.ConeGeometry(0.13, 0.38, 8), hair, [0.19, 2.77, 0.02]).rotation.z = 0.35;
@@ -364,17 +371,18 @@ function applyCharacter(type) {
   const eye = makeMat(0x172033, 0, 0.3);
   addHeroMesh(player, new THREE.SphereGeometry(0.045, 8, 6), eye, [-0.13, 2.39, 0.315]);
   addHeroMesh(player, new THREE.SphereGeometry(0.045, 8, 6), eye, [0.13, 2.39, 0.315]);
-  addHeroMesh(player, new THREE.BoxGeometry(0.78, 0.13, 0.57), leather, [0, 1.05, 0]);
-  addHeroMesh(player, new THREE.BoxGeometry(0.2, 0.18, 0.62), gold, [0, 1.05, 0]);
-  for (const side of [-1, 1]) { const shoulder = addHeroMesh(player, new THREE.SphereGeometry(0.29, 10, 8), knight ? gold : metal, [side * 0.53, 1.91, 0]); shoulder.scale.set(1.15, 0.72, 1); }
-  addHeroMesh(player, new THREE.OctahedronGeometry(0.16), metal, [0, 1.55, 0.39]);
+  addHeroMesh(player, new THREE.SphereGeometry(0.075, 10, 8), knight ? gold : metal, [0, 2.05, 0.32]);
+  const belt = addHeroMesh(player, new THREE.CylinderGeometry(0.43, 0.43, 0.16, 16), leather, [0, 1.04, 0]); belt.scale.z = 0.78;
+  addHeroMesh(player, new THREE.BoxGeometry(0.19, 0.2, 0.08), gold, [0, 1.05, 0.36]);
+  for (const side of [-1, 1]) { const pauldron = addHeroMesh(player, new THREE.SphereGeometry(0.27, 16, 12), knight ? gold : metal, [side * 0.51, 1.91, 0]); pauldron.scale.set(1.2, 0.7, 1.05]; }
+  addHeroMesh(player, new THREE.OctahedronGeometry(0.13), knight ? metal : gold, [0, 1.59, 0.43]);
   const cape = addHeroMesh(player, new THREE.BoxGeometry(0.88, 1.05, 0.1), knight ? makeMat(0x7f1d32) : makeMat(0x064e3b), [0, 1.35, -0.39]); cape.rotation.x = -0.12;
   armL = makeHeroArm(-0.61, skin, knight ? gold : metal, leather);
   armR = makeHeroArm(0.61, skin, knight ? gold : metal, leather);
   legL = new THREE.Group(); legL.position.set(-0.23, 0.98, 0); player.add(legL);
   legR = new THREE.Group(); legR.position.set(0.23, 0.98, 0); player.add(legR);
   for (const pivot of [legL, legR]) { addHeroMesh(pivot, new THREE.CapsuleGeometry(0.17, 0.5, 4, 8), leather, [0, -0.28, 0]); addHeroMesh(pivot, new THREE.BoxGeometry(0.34, 0.2, 0.48), dark, [0, -0.63, 0.1]); }
-  const weapon = new THREE.Group(); weapon.position.set(knight ? 0.83 : -0.83, 1.18, 0.12); weapon.rotation.z = knight ? -0.22 : 0.12; player.add(weapon);
+  const weapon = new THREE.Group(); weapon.position.set(knight ? 0.62 : -0.62, 1.18, 0.12); weapon.rotation.z = knight ? -0.22 : 0.12; player.add(weapon); activeWeapon = weapon;
   if (knight) {
     addHeroMesh(weapon, new THREE.BoxGeometry(0.12, 1.18, 0.09), metal, [0, 0.58, 0]);
     addHeroMesh(weapon, new THREE.ConeGeometry(0.09, 0.28, 6), metal, [0, 1.3, 0]);
@@ -385,7 +393,14 @@ function applyCharacter(type) {
     addHeroMesh(weapon, new THREE.OctahedronGeometry(0.22), metal, [0, 1.78, 0]);
     addHeroMesh(weapon, new THREE.TorusGeometry(0.24, 0.035, 6, 16), gold, [0, 1.78, 0]);
   }
-  const glow = addHeroMesh(weapon, new THREE.SphereGeometry(0.12, 10, 8), knight ? makeMat(0x38bdf8, 0.2, 0.2, 0x0284c7) : makeMat(0x34d399, 0.2, 0.2, 0x059669), [0, knight ? 1.25 : 1.78, 0]); glow.scale.setScalar(1.15);
+  const glow = addHeroMesh(weapon, new THREE.SphereGeometry(0.12, 12, 10), knight ? makeMat(0x38bdf8, 0.2, 0.2, 0x0284c7) : makeMat(0x34d399, 0.2, 0.2, 0x059669), [0, knight ? 1.25 : 1.78, 0]); glow.scale.setScalar(1.35);
+  if (knight) {
+    const guard = addHeroMesh(weapon, new THREE.BoxGeometry(0.48, 0.1, 0.16), gold, [0, 0.12, 0]); guard.rotation.z = 0.08;
+    addHeroMesh(weapon, new THREE.CylinderGeometry(0.07, 0.07, 0.3, 10), leather, [0, -0.12, 0]);
+  } else {
+    for (let i = 0; i < 3; i++) addHeroMesh(weapon, new THREE.TorusGeometry(0.13 + i * 0.055, 0.018, 6, 14), gold, [0, 1.78, 0]).rotation.x = Math.PI / 2;
+  }
+  attackMotion = 0;
 }
 applyCharacter(save.selectedCharacter || 'knight');
 scene.add(player);
@@ -424,11 +439,14 @@ function buildLevel(num) {
     const angle = rand() * Math.PI * 2, dist = 12 + rand() * 21;
     const tx = Math.cos(angle) * dist, tz = Math.sin(angle) * dist;
     const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3.8 + rand() * 2, 7), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3.8 + rand() * 2, 12), new THREE.MeshStandardMaterial({ color: 0x76502e, roughness: 0.9 }));
     trunk.position.y = 1.9; trunk.castShadow = true; g.add(trunk);
-    const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.1 + rand() * 0.8, 3.2, 7), new THREE.MeshStandardMaterial({ color: wCfg.tree }));
-    leaves.position.y = 4.3; leaves.castShadow = true; g.add(leaves);
-    g.position.set(tx, 0, tz); worldGroup.add(g); trees.push({ x: tx, z: tz, r: 0.9 });
+    const leaves = new THREE.Mesh(new THREE.SphereGeometry(1.75 + rand() * 0.35, 14, 12), new THREE.MeshStandardMaterial({ color: wCfg.tree, roughness: 0.86 }));
+    leaves.position.y = 4.15; leaves.scale.set(1.05, 1.15, 1.0); leaves.castShadow = true; g.add(leaves);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 10), new THREE.MeshStandardMaterial({ color: wCfg.tree, roughness: 0.9 })); crown.position.set(0.65, 4.65, 0.15); crown.castShadow = true; g.add(crown);
+    g.position.set(tx, 0, tz); worldGroup.add(g);
+    const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.72, 12), new THREE.MeshStandardMaterial({ color: 0x8b5a32 })); stump.position.set(tx, 0.36, tz); stump.visible = false; stump.castShadow = true; worldGroup.add(stump);
+    trees.push({ group: g, stump, x: tx, z: tz, r: 0.9, hits: 0, felled: false, phase: rand() * Math.PI * 2 });
   }
 
   for (let i = 0; i < 6; i++) {
@@ -458,7 +476,7 @@ function buildLevel(num) {
     const ex = Math.cos(a) * 15, ez = Math.sin(a) * 15;
     const eMesh = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 1.1), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
     eMesh.position.set(ex, 0.85, ez); eMesh.castShadow = true; worldGroup.add(eMesh);
-    enemies.push({ mesh: eMesh, ox: ex, oz: ez, x: ex, z: ez, speed: 2.6 + worldIdx * 0.45, phase: rand() * Math.PI * 2 });
+    enemies.push({ mesh: eMesh, ox: ex, oz: ez, x: ex, z: ez, hp: 3, speed: 2.6 + worldIdx * 0.45, phase: rand() * Math.PI * 2 });
   }
 
   const portalGroup = new THREE.Group();
@@ -492,6 +510,7 @@ function updateHUD() {
   document.getElementById('hud-coins').textContent = save.coins;
   document.getElementById('hud-gems').textContent = save.gems;
   document.getElementById('hud-artifacts').textContent = `${levelArtifacts}/${levelArtifactsTotal}`;
+  document.getElementById('hud-wood').textContent = save.wood || 0;
   document.getElementById('hp-fill').style.width = `${Math.max(0, hp)}%`;
 }
 
@@ -524,10 +543,37 @@ window.addEventListener('pointerup', () => { pState.sprint = false; sprintBtn.cl
 function tryJump() { if (playing && !paused && pState.onGround) { pState.velY = 9.8; pState.onGround = false; audio.jump(); } }
 function tryInteract() {
   if (!playing || paused) return;
+  if (tryCombatAction()) return;
   const px = player.position.x, pz = player.position.z;
   for (const n of npcs) { if (Math.hypot(px - n.x, pz - n.z) < 3.6) { paused = true; openModal(`<h2>NPC</h2><p class="hint-text">${n.text}</p><div class="modal-footer"><button class="btn" id="m-close">${t('close')}</button></div>`); document.getElementById('m-close').onclick = closeModal; return; } }
   for (const a of altars) { if (!a.solved && Math.hypot(px - a.x, pz - a.z) < 3.8) { showPuzzle(a); return; } }
   showToast(t('pressAction'));
+}
+function tryCombatAction() {
+  if (!playing || paused || attackMotion > 0) return false;
+  const px = player.position.x, pz = player.position.z;
+  const reach = 3.5;
+  const targetTree = trees.filter(tree => !tree.felled && Math.hypot(px - tree.x, pz - tree.z) < reach).sort((a,b) => Math.hypot(px-a.x,pz-a.z)-Math.hypot(px-b.x,pz-b.z))[0];
+  const targetEnemy = enemies.filter(enemy => enemy.hp > 0 && Math.hypot(px-enemy.x,pz-enemy.z) < reach).sort((a,b) => Math.hypot(px-a.x,pz-a.z)-Math.hypot(px-b.x,pz-b.z))[0];
+  if (!targetTree && !targetEnemy) return false;
+  attackMotion = 0.42; pState.attackTarget = targetTree || targetEnemy; pState.attackKind = targetTree ? 'tree' : 'enemy';
+  if (targetTree) {
+    targetTree.hits++;
+    targetTree.group.rotation.z = -0.08 * targetTree.hits;
+    showToast(`Tree hit ${targetTree.hits}/3`);
+    if (targetTree.hits >= 3) {
+      targetTree.felled = true; targetTree.group.visible = false; targetTree.stump.visible = true;
+      targetTree.r = 0; save.wood = (save.wood || 0) + 3; save.choppedTrees = [...new Set([...(save.choppedTrees || []), `${levelNum}:${Math.round(targetTree.x)}:${Math.round(targetTree.z)}`])];
+      persistSave(); updateHUD(); showToast('Tree chopped! +3 wood'); audio.coin();
+    } else audio.hit();
+  } else {
+    targetEnemy.hp -= 1; targetEnemy.mesh.material.color.setHex(0xfca5a5); targetEnemy.mesh.scale.setScalar(0.82);
+    setTimeout(() => { if (targetEnemy.mesh) { targetEnemy.mesh.material.color.setHex(0xdc2626); targetEnemy.mesh.scale.setScalar(1); } }, 130);
+    if (targetEnemy.hp <= 0) { targetEnemy.mesh.visible = false; save.coins += 5; persistSave(); updateHUD(); showToast('Enemy defeated! +5 coins'); }
+    else showToast('Hit!');
+    audio.hit();
+  }
+  return true;
 }
 function showPuzzle(altar) {
   paused = true; const p = altar.puzzle;
@@ -616,6 +662,13 @@ function animate(now) {
 
   if (playing && !paused) {
     if (pState.hitCooldown > 0) pState.hitCooldown -= dt;
+    if (attackMotion > 0) {
+      attackMotion = Math.max(0, attackMotion - dt);
+      const progress = 1 - attackMotion / 0.42;
+      const swingAngle = Math.sin(progress * Math.PI) * 1.85;
+      if (activeWeapon) activeWeapon.rotation.x = swingAngle;
+      if (armR) armR.rotation.x = -swingAngle * 0.45;
+    } else if (activeWeapon) { activeWeapon.rotation.x *= 0.72; if (Math.abs(activeWeapon.rotation.x) < 0.015) activeWeapon.rotation.x = 0; }
     let ix = joyVec.x, iz = joyVec.y;
     if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1; if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
     if (keys['KeyW'] || keys['ArrowUp']) iz -= 1; if (keys['KeyS'] || keys['ArrowDown']) iz += 1;
@@ -636,7 +689,7 @@ function animate(now) {
     pState.velY -= 25 * dt; player.position.y += pState.velY * dt;
     if (player.position.y <= 0) { player.position.y = 0; pState.velY = 0; pState.onGround = true; }
 
-    for (const o of [...trees, ...obstacles]) {
+    for (const o of [...trees.filter(tree => !tree.felled), ...obstacles]) {
       const dx = player.position.x - o.x, dz = player.position.z - o.z, d = Math.hypot(dx, dz), minD = o.r + 0.55;
       if (d < minD && d > 0.001) { player.position.x = o.x + (dx / d) * minD; player.position.z = o.z + (dz / d) * minD; }
     }
@@ -652,6 +705,7 @@ function animate(now) {
     }
 
     for (const e of enemies) {
+      if (e.hp <= 0) continue;
       const distP = Math.hypot(player.position.x - e.x, player.position.z - e.z);
       if (distP < 11) { e.x += ((player.position.x - e.x) / (distP || 1)) * e.speed * dt; e.z += ((player.position.z - e.z) / (distP || 1)) * e.speed * dt; }
       else { e.phase += dt; e.x = e.ox + Math.cos(e.phase) * 4; e.z = e.oz + Math.sin(e.phase) * 4; }
