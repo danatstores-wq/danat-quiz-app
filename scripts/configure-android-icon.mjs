@@ -55,6 +55,53 @@ for (const [name, value] of [
     : updatedTag.replace(/>$/, ' ' + name + '="' + value + '">');
 }
 manifest = manifest.replace(appTag[0], updatedTag);
+
+// Explicitly enable hardware acceleration for the application and its Activities.
+function setAndroidAttribute(tag, name, value) {
+  const attr = new RegExp(name.replace(':', '\\:') + '="[^"]*"');
+  if (attr.test(tag)) return tag.replace(attr, name + '="' + value + '"');
+  return tag.replace(/(\s*\/?>)$/, (_, ending) => ' ' + name + '="' + value + '"' + ending);
+}
+
+const applicationTag = manifest.match(/<application\b[^>]*>/s);
+if (!applicationTag) throw new Error('AndroidManifest.xml has no application element.');
+manifest = manifest.replace(
+  applicationTag[0],
+  setAndroidAttribute(applicationTag[0], 'android:hardwareAccelerated', 'true')
+);
+
+manifest = manifest.replace(/<activity\b[^>]*>/gs, tag =>
+  setAndroidAttribute(tag, 'android:hardwareAccelerated', 'true')
+);
 await writeFile(manifestPath, manifest, 'utf8');
 
-console.log('Danat Quiz Android launcher icon configured from ' + source);
+// Force the Capacitor WebView onto Android's hardware rendering layer after it is created.
+async function findFile(directory, fileName) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isFile() && entry.name === fileName) return path;
+    if (entry.isDirectory()) {
+      const found = await findFile(path, fileName);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+const mainActivityPath = await findFile('android/app/src/main/java', 'MainActivity.java');
+if (!mainActivityPath) throw new Error('Generated Android MainActivity.java was not found.');
+let mainActivity = await readFile(mainActivityPath, 'utf8');
+if (!mainActivity.includes('setLayerType(android.view.View.LAYER_TYPE_HARDWARE')) {
+  const classDeclaration = /public class MainActivity extends BridgeActivity\s*\{/;
+  if (!classDeclaration.test(mainActivity)) {
+    throw new Error('Generated MainActivity.java has an unexpected structure; refusing to modify it.');
+  }
+  mainActivity = mainActivity.replace(classDeclaration, match => match + '\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        if (getBridge() != null && getBridge().getWebView() != null) {\n            getBridge().getWebView().setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null);\n        }\n    }\n');
+  await writeFile(mainActivityPath, mainActivity, 'utf8');
+}
+
+if (!mainActivity.includes('setLayerType(android.view.View.LAYER_TYPE_HARDWARE')) {
+  throw new Error('Android WebView hardware rendering could not be enabled.');
+}
+
+console.log('Danat Quiz Android launcher icon and WebView hardware rendering configured from ' + source);
