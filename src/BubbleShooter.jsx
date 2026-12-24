@@ -20,6 +20,34 @@ function createBoard(colorCount, rowCount) {
   );
 }
 
+function connectedToTop(board) {
+  const keep = new Set();
+  const stack = [];
+  board[0].forEach((bubble, col) => { if (bubble !== null) stack.push([0, col]); });
+  while (stack.length) {
+    const [row, col] = stack.pop();
+    const key = row + ':' + col;
+    if (row < 0 || row >= board.length || col < 0 || col >= board[0].length || keep.has(key)) continue;
+    if (board[row][col] === null) continue;
+    keep.add(key);
+    stack.push([row - 1, col], [row + 1, col], [row, col - 1], [row, col + 1]);
+  }
+  return keep;
+}
+
+function removeUnsupported(board) {
+  const supported = connectedToTop(board);
+  const next = board.map(line => [...line]);
+  let dropped = 0;
+  next.forEach((line, row) => line.forEach((bubble, col) => {
+    if (bubble !== null && !supported.has(row + ':' + col)) {
+      next[row][col] = null;
+      dropped += 1;
+    }
+  }));
+  return { board: next, dropped };
+}
+
 function connectedGroup(board, startRow, startCol, color) {
   const found = new Set();
   const stack = [[startRow, startCol]];
@@ -114,13 +142,70 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
     setCanSwap(false);
   };
 
-  const shootAt = (column) => {
+  const shootAt = (event) => {
     if (showAd || paused) return;
     primeGameAudio();
     playCannonShot();
-    const col = Math.max(0, Math.min(7, column));
-    const row = [...board].map((line, index) => ({ line, index })).find(item => item.line[col] === null)?.index;
-    if (row === undefined) {
+    const rect = gridRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    // Simulate a real projectile from the cannon. It reflects from either side wall
+    // and attaches to the first bubble it reaches (or to the ceiling).
+    const width = 8, height = 9;
+    const cellW = rect.width / width;
+    const cellH = rect.height / height;
+    const originX = rect.width / 2;
+    const originY = rect.height + cellH * 0.8;
+    const targetX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
+    const targetY = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
+    let dx = targetX - originX;
+    let dy = targetY - originY;
+    if (dy > -8) dy = -8;
+    const length = Math.hypot(dx, dy) || 1;
+    let vx = dx / length * 0.12;
+    let vy = dy / length * 0.12;
+    let x = originX, y = originY;
+    let attach = null;
+
+    for (let step = 0; step < 1800; step += 1) {
+      x += vx;
+      y += vy;
+      if (x < cellW * 0.5) { x = cellW * 0.5; vx = Math.abs(vx); }
+      if (x > rect.width - cellW * 0.5) { x = rect.width - cellW * 0.5; vx = -Math.abs(vx); }
+      const col = Math.max(0, Math.min(7, Math.round(x / cellW - 0.5)));
+      const row = Math.max(0, Math.min(8, Math.round(y / cellH - 0.5)));
+      if (y <= cellH * 0.5) {
+        attach = { row: 0, col };
+        break;
+      }
+      let hit = false;
+      for (let r = 0; r < board.length && !hit; r += 1) {
+        for (let c = 0; c < board[r].length; c += 1) {
+          if (board[r][c] === null) continue;
+          const bx = (c + 0.5) * cellW;
+          const by = (r + 0.5) * cellH;
+          if (Math.hypot(x - bx, y - by) < Math.min(cellW, cellH) * 0.92) {
+            hit = true;
+            const candidates = [[r + 1,c],[r,c - 1],[r,c + 1],[r - 1,c]];
+            const empty = candidates.filter(([rr,cc]) => rr >= 0 && rr < 9 && cc >= 0 && cc < 8 && board[rr][cc] === null);
+            if (empty.length) {
+              empty.sort((a,b) => Math.hypot((a[1]+0.5)*cellW-x,(a[0]+0.5)*cellH-y) - Math.hypot((b[1]+0.5)*cellW-x,(b[0]+0.5)*cellH-y));
+              attach = { row: empty[0][0], col: empty[0][1] };
+            }
+            break;
+          }
+        }
+      }
+      if (hit) break;
+      if (row >= 8 && y > rect.height) break;
+    }
+
+    if (!attach) {
+      const col = Math.max(0, Math.min(7, Math.round(x / cellW - 0.5)));
+      const emptyRow = [...board].map((line, index) => ({ line, index })).find(item => item.line[col] === null)?.index;
+      if (emptyRow !== undefined) attach = { row: emptyRow, col };
+    }
+    if (!attach || board[attach.row]?.[attach.col] !== null) {
       setAdReason('gameover');
       setShowAd(true);
       setPaused(true);
@@ -128,13 +213,25 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
     }
 
     const nextBoard = board.map(line => [...line]);
-    nextBoard[row][col] = shotColor;
-    const group = connectedGroup(nextBoard, row, col, shotColor);
+    nextBoard[attach.row][attach.col] = shotColor;
+    const group = connectedGroup(nextBoard, attach.row, attach.col, shotColor);
     let gained = 0;
     if (group.length >= 3) {
       group.forEach(([r, c]) => { nextBoard[r][c] = null; });
-      gained = group.length * 20;
+      gained += group.length * 20;
+      // Bubbles no longer connected to the ceiling fall away and award bonus points.
+      const fallen = removeUnsupported(nextBoard);
+      fallen.board.forEach((line, r) => line.forEach((bubble, c) => {
+        if (bubble !== null && nextBoard[r][c] !== null) return;
+      }));
+      for (let r = 0; r < nextBoard.length; r += 1) {
+        for (let c = 0; c < nextBoard[r].length; c += 1) {
+          if (nextBoard[r][c] !== null && fallen.board[r][c] === null) gained += 10;
+        }
+      }
+      for (let r = 0; r < nextBoard.length; r += 1) nextBoard[r] = [...fallen.board[r]];
     }
+
     const nextScore = score + gained;
     setBoard(nextBoard);
     setScore(nextScore);
@@ -162,10 +259,7 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
 
   const aimAndShoot = (event) => {
     handleGridPointer(event);
-    const rect = gridRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const col = Math.max(0, Math.min(7, Math.floor(((event.clientX - rect.left) / rect.width) * 8)));
-    shootAt(col);
+    shootAt(event);
   };
 
   const levelIds = ['easy', 'medium', 'hard', 'endless'];
