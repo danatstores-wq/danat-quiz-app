@@ -1043,7 +1043,7 @@ function animate(now) {
       wz += -ix * sin + iz * cos;
     }
     const mag = Math.hypot(wx, wz), wantsRun = pState.sprint || keys['ShiftLeft'] || keys['ShiftRight'];
-    const isRunning = wantsRun && stamina > 0.5;
+    const isRunning = wantsRun && stamina > 8;
     const speed = isRunning ? 9.8 : 6.8;
     if (isRunning && mag > 0.05) stamina = Math.max(0, stamina - 18 * dt);
     else stamina = Math.min(maxStamina(), stamina + 15 * dt);
