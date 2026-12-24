@@ -73,7 +73,8 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
   const [shotColor, setShotColor] = useState(() => randomBubble(5));
   const [nextColor, setNextColor] = useState(() => randomBubble(5));
   const [canSwap, setCanSwap] = useState(true);
-  const [aimCol, setAimCol] = useState(4);
+  const [aimAngle, setAimAngle] = useState(0);
+  const [flightPath, setFlightPath] = useState(null);
   const [fallingBubbles, setFallingBubbles] = useState([]);
   const [showAd, setShowAd] = useState(false);
   const [adReason, setAdReason] = useState('level');
@@ -157,7 +158,8 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
     const cellW = rect.width / width;
     const cellH = rect.height / height;
     const originX = rect.width / 2;
-    const originY = rect.height + cellH * 0.8;
+    const originY = rect.height - 10;
+    const flightPoints = [{ x: originX, y: originY }];
     const targetX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
     const targetY = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
     let dx = targetX - originX;
@@ -172,6 +174,7 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
     for (let step = 0; step < 1800; step += 1) {
       x += vx;
       y += vy;
+      if (step % 3 === 0) flightPoints.push({ x, y });
       if (x < cellW * 0.5) { x = cellW * 0.5; vx = Math.abs(vx); }
       if (x > rect.width - cellW * 0.5) { x = rect.width - cellW * 0.5; vx = -Math.abs(vx); }
       const col = Math.max(0, Math.min(7, Math.round(x / cellW - 0.5)));
@@ -201,6 +204,10 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
       if (hit) break;
       if (row >= 8 && y > rect.height) break;
     }
+
+    flightPoints.push({ x, y });
+    setFlightPath(flightPoints);
+    window.setTimeout(() => setFlightPath(null), 720);
 
     if (!attach) {
       const col = Math.max(0, Math.min(7, Math.round(x / cellW - 0.5)));
@@ -260,8 +267,12 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
   const handleGridPointer = (event) => {
     const rect = gridRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const col = Math.max(0, Math.min(7, Math.floor(((event.clientX - rect.left) / rect.width) * 8)));
-    setAimCol(col);
+    const originX = rect.width / 2;
+    const originY = rect.height - 10;
+    const targetX = event.clientX - rect.left;
+    const targetY = event.clientY - rect.top;
+    const angle = Math.atan2(targetX - originX, originY - targetY);
+    setAimAngle(Math.max(-1.05, Math.min(1.05, angle)));
   };
 
   const aimAndShoot = (event) => {
@@ -316,6 +327,12 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
           className="relative mx-auto grid w-full max-w-[360px] grid-cols-8 gap-1 rounded-[24px] border-[3px] border-white/45 bg-sky-900/25 p-2 pb-5 shadow-[inset_0_5px_18px_rgba(255,255,255,.25),0_10px_28px_rgba(0,0,0,.4)] touch-pan-y"
         >
           <style>{`@keyframes danatBubbleFall { to { transform: translateY(260px) rotate(24deg); opacity: 0; } }`}</style>
+          {flightPath && <svg className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible" viewBox={`0 0 ${gridRef.current?.clientWidth || 360} ${gridRef.current?.clientHeight || 420}`} preserveAspectRatio="none">
+            <path d={flightPath.map((point, index) => (index ? 'L ' : 'M ') + point.x + ' ' + point.y).join(' ')} fill="none" stroke="rgba(255,255,255,.28)" strokeWidth="2" strokeDasharray="5 7" />
+            <image href={BUBBLE_ASSET + BUBBLE_FILES[shotColor] + '.png'} x="-12" y="-12" width="24" height="24">
+              <animateMotion dur="650ms" fill="freeze" path={flightPath.map((point, index) => (index ? 'L ' : 'M ') + point.x + ' ' + point.y).join(' ')} />
+            </image>
+          </svg>}
           {fallingBubbles.map(({ row, col, color }) => (
             <img key={row + '-' + col} src={`${BUBBLE_ASSET}${BUBBLE_FILES[color]}.png`} alt="" aria-hidden="true"
               className="pointer-events-none absolute z-20 h-[calc((100%-2rem)/9)] w-[calc((100%-2rem)/8)] object-contain"
@@ -331,7 +348,7 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
         <div dir="ltr" className="relative mx-auto -mt-1 flex w-full max-w-[360px] items-end justify-between overflow-hidden rounded-b-[24px] border-x border-b border-amber-200/30 bg-[radial-gradient(ellipse_at_50%_0%,rgba(100,190,130,.45),transparent_65%),linear-gradient(180deg,#174f42,#092d2b)] px-3 pb-3 pt-2 shadow-[0_16px_30px_rgba(0,0,0,.5),inset_0_1px_0_rgba(255,255,255,.18)]">
           <img src={`${BUBBLE_ASSET}parrot.png`} alt="Tropical parrot" draggable="false" className="h-[116px] w-[132px] shrink-0 object-contain drop-shadow-[0_8px_8px_rgba(0,0,0,.55)]" />
           <div className="relative flex h-[112px] w-[190px] shrink-0 items-end justify-center">
-            <img src={`${BUBBLE_ASSET}cannon.png`} alt="Aiming cannon" draggable="false" className="h-full w-full object-contain transition-transform duration-100 ease-out" style={{ transform: `rotate(${(aimCol - 3.5) * 6}deg)`, transformOrigin: "50% 88%" }} />
+            <img src={`${BUBBLE_ASSET}cannon.png`} alt="Aiming cannon" draggable="false" className="h-full w-full object-contain transition-transform duration-100 ease-out" style={{ transform: `rotate(${aimAngle}rad)`, transformOrigin: "50% 88%" }} />
             <div className="absolute right-1 top-0 rounded-full border border-amber-200/60 bg-[#102d2b]/90 px-2 py-1 text-[9px] font-black tracking-widest text-amber-100 shadow-lg">{tr('AIM', 'VISER', 'صوّب')}</div>
             <img src={`${BUBBLE_ASSET}${BUBBLE_FILES[shotColor]}.png`} alt="" aria-hidden="true" draggable="false" className="absolute left-[78px] top-[5px] h-8 w-8 object-contain drop-shadow-[0_0_10px_rgba(255,255,255,.65)]" />
           </div>
