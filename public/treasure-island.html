@@ -386,6 +386,8 @@ function applyCharacter(type) {
     addHeroMesh(weapon, new THREE.TorusGeometry(0.24, 0.035, 6, 16), gold, [0, 1.78, 0]);
   }
   const glow = addHeroMesh(weapon, new THREE.SphereGeometry(0.12, 10, 8), knight ? makeMat(0x38bdf8, 0.2, 0.2, 0x0284c7) : makeMat(0x34d399, 0.2, 0.2, 0x059669), [0, knight ? 1.25 : 1.78, 0]); glow.scale.setScalar(1.15);
+  // Reduce the complete hero, including armor, limbs and weapon, to half size.
+  player.scale.setScalar(0.5);
 }
 applyCharacter(save.selectedCharacter || 'knight');
 scene.add(player);
@@ -457,7 +459,8 @@ function buildLevel(num) {
     const a = (i / (2 + Math.floor(levelNum / 8))) * Math.PI * 2;
     const ex = Math.cos(a) * 15, ez = Math.sin(a) * 15;
     const eMesh = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 1.1), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
-    eMesh.position.set(ex, 0.85, ez); eMesh.castShadow = true; worldGroup.add(eMesh);
+    eMesh.scale.setScalar(0.5);
+    eMesh.position.set(ex, 0.4, ez); eMesh.castShadow = true; worldGroup.add(eMesh);
     enemies.push({ mesh: eMesh, ox: ex, oz: ez, x: ex, z: ez, speed: 2.6 + worldIdx * 0.45, phase: rand() * Math.PI * 2 });
   }
 
@@ -637,7 +640,7 @@ function animate(now) {
     if (player.position.y <= 0) { player.position.y = 0; pState.velY = 0; pState.onGround = true; }
 
     for (const o of [...trees, ...obstacles]) {
-      const dx = player.position.x - o.x, dz = player.position.z - o.z, d = Math.hypot(dx, dz), minD = o.r + 0.55;
+      const dx = player.position.x - o.x, dz = player.position.z - o.z, d = Math.hypot(dx, dz), minD = o.r + 0.3;
       if (d < minD && d > 0.001) { player.position.x = o.x + (dx / d) * minD; player.position.z = o.z + (dz / d) * minD; }
     }
 
@@ -655,8 +658,8 @@ function animate(now) {
       const distP = Math.hypot(player.position.x - e.x, player.position.z - e.z);
       if (distP < 11) { e.x += ((player.position.x - e.x) / (distP || 1)) * e.speed * dt; e.z += ((player.position.z - e.z) / (distP || 1)) * e.speed * dt; }
       else { e.phase += dt; e.x = e.ox + Math.cos(e.phase) * 4; e.z = e.oz + Math.sin(e.phase) * 4; }
-      e.mesh.position.set(e.x, 0.85, e.z);
-      if (distP < 1.5 && pState.hitCooldown <= 0) {
+      e.mesh.position.set(e.x, 0.4, e.z);
+      if (distP < 1.0 && pState.hitCooldown <= 0) {
         hp -= 20; pState.hitCooldown = 1.1; audio.hit(); updateHUD();
         if (hp <= 0) { paused = true; openModal(`<h2>${t('defeat')}</h2><div class="modal-footer"><button class="btn" id="d-ret">${t('retry')}</button><button class="btn secondary" id="d-menu">${t('menu')}</button></div>`); document.getElementById('d-ret').onclick = () => startGame(levelNum); document.getElementById('d-menu').onclick = returnToMenu; }
       }
@@ -681,7 +684,7 @@ function animate(now) {
 
   const camDist = 11.5;
   camera.position.lerp(new THREE.Vector3(player.position.x + Math.sin(pState.camYaw) * camDist, player.position.y + 6.2, player.position.z + Math.cos(pState.camYaw) * camDist), 0.12);
-  camera.lookAt(player.position.x, player.position.y + 1.8, player.position.z);
+  camera.lookAt(player.position.x, player.position.y + 0.9, player.position.z);
   renderer.render(scene, camera);
 }
 
