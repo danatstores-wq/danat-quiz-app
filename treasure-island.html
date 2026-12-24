@@ -171,7 +171,7 @@ const I18N = {
     heroKnightDesc: 'A fearless island champion in royal leather armor, carrying an enchanted sword.',
     heroMysticDesc: 'A swift guardian of ancient magic, carrying a glowing emerald staff.',
     portalLocked: 'Collect remaining artifacts or solve the altar!',
-    controlsText: 'Desktop: WASD / Arrow Keys to move, Shift to sprint, Space to jump, E to interact, Drag mouse to rotate camera. Mobile: Tap or drag anywhere on the game screen to move; use RUN / JUMP / ACTION buttons.'
+    controlsText: 'Desktop: WASD / Arrow Keys to move, Shift to sprint, Space to jump, E to interact, Drag mouse to rotate camera. Mobile: Tap the ground to move, tap trees, stones, or monsters to act automatically; tap the bridge marker to build with 12 wood and 8 stones; tap RUN to toggle sprint and use JUMP to jump.'
   },
   ar: {
     dir: 'rtl', title: 'جزيرة الكنز', subtitle: 'المملكة المفقودة • دانت كويز',
@@ -186,7 +186,7 @@ const I18N = {
     heroKnightDesc: 'بطل شجاع بدرع جلدي ملكي وسيف مسحور.',
     heroMysticDesc: 'حارسة سريعة للسحر القديم تحمل عصا زمردية متوهجة.',
     portalLocked: 'اجمع القطع الأثرية المتبقية أو حل اللغز!',
-    controlsText: 'الكمبيوتر: WASD أو الأسهم للحركة، Shift للركض، Space للقفز، E للتفاعل، اسحب الفأرة لتدوير الكاميرا. الهاتف: المس الشاشة أو اسحب إصبعك لتوجيه حركة البطل، واستخدم أزرار الركض والقفز والإجراء.'
+    controlsText: 'الكمبيوتر: WASD أو الأسهم للحركة، Shift للركض، Space للقفز، E للتفاعل، اسحب الفأرة لتدوير الكاميرا. الهاتف: المس الأرض للتحرك، والمس الشجرة أو الحجر أو الوحش ليتصرف البطل تلقائياً؛ المس علامة الجسر للبناء عند توفر 12 خشباً و8 أحجار؛ اضغط RUN للركض وJUMP للقفز.'
   },
   fr: {
     dir: 'ltr', title: 'ÎLE AU TRÉSOR', subtitle: 'LE ROYAUME PERDU • Danat Quiz',
@@ -201,7 +201,7 @@ const I18N = {
     heroKnightDesc: 'Un champion intrépide en armure de cuir royal, armé d’une épée enchantée.',
     heroMysticDesc: 'Une gardienne agile de la magie ancienne, munie d’un bâton d’émeraude lumineux.',
     portalLocked: 'Collectez les artefacts ou résolvez l’autel !',
-    controlsText: 'PC : WASD/Flèches bouger, Shift courir, Espace sauter, E interagir, Glisser souris caméra. Mobile : Touchez ou faites glisser votre doigt sur l’écran pour déplacer le héros ; utilisez les boutons COURIR / SAUTER / ACTION.'
+    controlsText: 'PC : WASD/Flèches bouger, Shift courir, Espace sauter, E interagir, Glisser souris caméra. Mobile : Touchez le sol pour vous déplacer, ou un arbre, une pierre ou un monstre pour que le héros s’en approche et agisse automatiquement ; touchez le repère du pont pour construire avec 12 bois et 8 pierres ; touchez RUN pour courir et JUMP pour sauter.'
   }
 };
 
@@ -230,7 +230,7 @@ const NPCS_LINES = [
 
 const SAVE_KEY = 'treasure_island_lost_kingdom_v1';
 const defaultState = {
-  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, stones: 0, choppedTrees: [], achievements: [],
+  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, stones: 0, choppedTrees: [], bridgeLevels: [], achievements: [],
   selectedCharacter: null,
   settings: { lang: 'en', graphics: 'medium', musicVol: 0.4, sfxVol: 0.7 }
 };
@@ -377,6 +377,7 @@ scene.add(worldGroup);
 
 let playing = false, paused = false, levelNum = 1, hp = 100, levelArtifacts = 0, levelArtifactsTotal = 3, altarSolved = false;
 let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], rocks = [], obstacles = [], portal = null, waterMesh = null;
+let bridge = null, bridgeBuilt = false, bridgeBuildTimer = 0;
 const enemyLoader = new GLTFLoader();
 const enemyAssetCache = new Map();
 function getEnemyAsset(type) {
@@ -429,8 +430,9 @@ let heroMixer = null, heroActions = {}, heroActiveAction = null, heroRightArm = 
 function setHeroMotion(name) {
   const next = heroActions[name] || heroActions.idle;
   if (!next || heroActiveAction === next) return;
-  next.reset().fadeIn(0.2).play();
-  if (heroActiveAction) heroActiveAction.fadeOut(0.2);
+  next.reset().fadeIn(0.28).play();
+  next.timeScale = name === 'run' ? 1.12 : (name === 'walk' ? 0.88 : 1);
+  if (heroActiveAction) heroActiveAction.fadeOut(0.28);
   heroActiveAction = next;
 }
 function addKnightEquipment(model) {
@@ -563,10 +565,43 @@ function applyCharacter(type) {
 applyCharacter(save.selectedCharacter || 'knight');
 scene.add(player);
 
-const pState = { velY: 0, onGround: true, yaw: 0, camYaw: 0, sprint: false, walkPhase: 0, hitCooldown: 0 };
+const pState = { velY: 0, onGround: true, yaw: 0, camYaw: 0, sprint: false, walkPhase: 0, moveVX: 0, moveVZ: 0, hitCooldown: 0 };
 
 function seededRand(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
+function makeBranchBetween(parent, start, end, radius, material) {
+  const a = new THREE.Vector3(...start), b = new THREE.Vector3(...end), direction = new THREE.Vector3().subVectors(b, a);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius, direction.length(), 7), material);
+  mesh.position.copy(a).add(b).multiplyScalar(0.5); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), direction.normalize()); mesh.castShadow = true; parent.add(mesh); return mesh;
+}
+function createNaturalTree(rand, leafColor) {
+  const group = new THREE.Group(), bark = new THREE.MeshStandardMaterial({color:0x684326,roughness:0.94}), barkLight = new THREE.MeshStandardMaterial({color:0x805632,roughness:0.92});
+  const foliage = [new THREE.MeshStandardMaterial({color:leafColor,roughness:0.88}),new THREE.MeshStandardMaterial({color:new THREE.Color(leafColor).multiplyScalar(0.82),roughness:0.9}),new THREE.MeshStandardMaterial({color:new THREE.Color(leafColor).multiplyScalar(1.12),roughness:0.9})];
+  const height=5.1+rand()*1.5, trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.48,height,10),bark);
+  trunk.position.y=height/2; trunk.castShadow=true; group.add(trunk);
+  for(let i=0;i<4;i++){const a=i*Math.PI/2+rand()*0.35;makeBranchBetween(group,[Math.cos(a)*0.12,0.18,Math.sin(a)*0.12],[Math.cos(a)*0.9,0.22,Math.sin(a)*0.9],0.19,barkLight);}
+  const count=5+Math.floor(rand()*3);
+  for(let i=0;i<count;i++){const a=i/count*Math.PI*2+rand()*0.4,y=height*(0.48+rand()*0.3),reach=1.15+rand()*0.75;makeBranchBetween(group,[0,y,0],[Math.cos(a)*reach,y+0.65+rand()*0.45,Math.sin(a)*reach],0.13+rand()*0.06,barkLight);}
+  for(let i=0;i<10;i++){const a=rand()*Math.PI*2,r=i===0?0:0.65+rand()*0.95,y=height*0.72+(rand()-0.25)*1.25,size=0.95+rand()*0.65,c=new THREE.Mesh(new THREE.IcosahedronGeometry(size,1),foliage[i%3]);c.position.set(Math.cos(a)*r,y,Math.sin(a)*r);c.scale.set(1.05+rand()*0.35,0.8+rand()*0.38,1+rand()*0.3);c.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.35);c.castShadow=true;c.receiveShadow=true;group.add(c);}
+  return group;
+}
+function openBridgeModal() {
+  if(!playing||paused||!bridge)return;
+  if(bridgeBuilt){showToast('The bridge is complete. Cross to the next island!');return;}
+  paused=true;const woodNeed=Math.max(0,bridge.woodCost-(save.wood||0)),stoneNeed=Math.max(0,bridge.stoneCost-(save.stones||0)),ready=woodNeed===0&&stoneNeed===0;
+  openModal(`<h2>Build the Island Bridge</h2><p class="hint-text">Gather materials, then construct a sturdy bridge to reach the next island.</p><div class="inv-grid"><div class="inv-item">🪵 Wood required<div class="inv-val">${save.wood||0} / ${bridge.woodCost}</div></div><div class="inv-item">🪨 Stones required<div class="inv-val">${save.stones||0} / ${bridge.stoneCost}</div></div></div>${ready?'<p class="hint-text">You have everything needed. Construction takes a few seconds.</p>':`<p class="hint-text">Still needed: ${woodNeed} wood and ${stoneNeed} stones. Keep exploring and collecting.</p>`}<div class="modal-footer"><button class="btn secondary" id="bridge-close">Close</button><button class="btn" id="bridge-build" ${ready?'':'disabled style="opacity:.45;cursor:not-allowed"'}>Build Bridge</button></div>`);
+  document.getElementById('bridge-close').onclick=closeModal;document.getElementById('bridge-build').onclick=()=>{if(ready){closeModal();startBridgeConstruction();}};
+}
+function startBridgeConstruction() {
+  if(!bridge||bridgeBuilt||(save.wood||0)<bridge.woodCost||(save.stones||0)<bridge.stoneCost){openBridgeModal();return;}
+  save.wood-=bridge.woodCost;save.stones-=bridge.stoneCost;save.bridgeLevels=[...new Set([...(save.bridgeLevels||[]),levelNum])];persistSave();updateHUD();
+  bridgeBuildTimer=0;bridge.building=true;bridge.site.visible=false;bridge.parts.forEach(p=>p.visible=false);showToast('Building bridge... foundations and planks are being placed!');audio.coin();
+}
+function updateBridgeConstruction(dt) {
+  if(!bridge||!bridge.building)return;bridgeBuildTimer+=dt;const progress=Math.min(1,bridgeBuildTimer/6);
+  bridge.parts.forEach((part,i)=>{part.visible=progress>=(i+1)/bridge.parts.length;});
+  if(progress>=1){bridge.building=false;bridgeBuilt=true;showToast('Bridge completed! Cross to the next island.');audio.win();updateHUD();}
+}
 function buildLevel(num) {
   levelNum = Math.max(1, Math.min(50, num));
   const worldIdx = Math.floor((levelNum - 1) / 10);
@@ -578,7 +613,7 @@ function buildLevel(num) {
   scene.add(worldGroup);
 
   collectibles = []; enemies = []; npcs = []; altars = []; trees = []; rocks = []; obstacles = [];
-  portal = null; waterMesh = null;
+  portal = null; waterMesh = null; bridge = null; bridgeBuilt = false; bridgeBuildTimer = 0;
   levelArtifacts = 0;
   levelArtifactsTotal = 2 + Math.min(4, Math.floor((levelNum - 1) / 10));
   altarSolved = (levelNum % 2 === 1);
@@ -592,16 +627,14 @@ function buildLevel(num) {
 
   waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(240, 240, 24, 24), new THREE.MeshStandardMaterial({ color: wCfg.water, transparent: true, opacity: 0.82, roughness: 0.25 }));
   waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.y = -0.8; worldGroup.add(waterMesh);
+  const farIsland = new THREE.Mesh(new THREE.CylinderGeometry(23,28,6,32),new THREE.MeshStandardMaterial({color:wCfg.ground,roughness:0.94})); farIsland.position.set(0,-3,-85); farIsland.receiveShadow=true; worldGroup.add(farIsland);
+  const farRim = new THREE.Mesh(new THREE.TorusGeometry(22.2,0.55,8,48),new THREE.MeshStandardMaterial({color:wCfg.ground,roughness:0.95})); farRim.rotation.x=Math.PI/2;farRim.position.set(0,-0.08,-85);worldGroup.add(farRim);
 
   for (let i = 0; i < 22 + worldIdx * 4; i++) {
     const angle = rand() * Math.PI * 2, dist = 12 + rand() * 21;
     const tx = Math.cos(angle) * dist, tz = Math.sin(angle) * dist;
-    const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3.8 + rand() * 2, 12), new THREE.MeshStandardMaterial({ color: 0x76502e, roughness: 0.9 }));
-    trunk.position.y = 1.9; trunk.castShadow = true; g.add(trunk);
-    const leaves = new THREE.Mesh(new THREE.SphereGeometry(1.75 + rand() * 0.35, 14, 12), new THREE.MeshStandardMaterial({ color: wCfg.tree, roughness: 0.86 }));
-    leaves.position.y = 4.15; leaves.scale.set(1.05, 1.15, 1.0); leaves.castShadow = true; g.add(leaves);
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 10), new THREE.MeshStandardMaterial({ color: wCfg.tree, roughness: 0.9 })); crown.position.set(0.65, 4.65, 0.15); crown.castShadow = true; g.add(crown);
+    if (Math.abs(tx) < 5 && tz < -9) { i--; continue; }
+    const g = createNaturalTree(rand, wCfg.tree);
     g.userData.actionTarget = { kind: 'tree', ref: null };
     g.position.set(tx, 0, tz); worldGroup.add(g);
     const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.72, 12), new THREE.MeshStandardMaterial({ color: 0x8b5a32 })); stump.position.set(tx, 0.36, tz); stump.visible = false; stump.castShadow = true; worldGroup.add(stump);
@@ -657,13 +690,21 @@ function buildLevel(num) {
     enemyRoot.userData.actionTarget.ref = enemy; enemies.push(enemy); loadEnemyModel(enemy);
   }
 
+  const bridgeGroup=new THREE.Group();worldGroup.add(bridgeGroup);const plankMat=new THREE.MeshStandardMaterial({color:0x80512e,roughness:0.9}),supportMat=new THREE.MeshStandardMaterial({color:0x5b3924,roughness:0.95}),ropeMat=new THREE.MeshStandardMaterial({color:0xb99a62,roughness:0.95}),bridgeParts=[];
+  for(let i=0;i<10;i++){const z=-33.5-i*4.05,support=new THREE.Mesh(new THREE.BoxGeometry(5.2,0.42,0.62),supportMat);support.position.set(0,-0.05,z);support.castShadow=true;bridgeGroup.add(support);bridgeParts.push(support);
+    for(let j=0;j<5;j++){const plank=new THREE.Mesh(new THREE.BoxGeometry(0.94,0.2,3.9),plankMat);plank.position.set(-1.92+j*0.96,0.24,z);plank.castShadow=true;plank.receiveShadow=true;bridgeGroup.add(plank);bridgeParts.push(plank);}
+    for(const side of [-1,1]){const post=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.13,1.35,7),plankMat);post.position.set(side*2.38,0.72,z);post.castShadow=true;bridgeGroup.add(post);bridgeParts.push(post);if(i<9){const rail=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,4.1,6),ropeMat);rail.position.set(side*2.38,1.18,z-2.02);rail.rotation.x=Math.PI/2;bridgeGroup.add(rail);bridgeParts.push(rail);}}
+  }
+  const site=new THREE.Group(),siteRing=new THREE.Mesh(new THREE.TorusGeometry(2.1,0.18,8,28),new THREE.MeshStandardMaterial({color:0xf5c542,emissive:0x8a5b10,emissiveIntensity:0.35})),siteStone=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.95,0.48,8),new THREE.MeshStandardMaterial({color:0x777d83,roughness:0.95})),siteMarker=new THREE.Mesh(new THREE.OctahedronGeometry(0.42),new THREE.MeshStandardMaterial({color:0xf5c542,emissive:0x8a5b10,emissiveIntensity:0.45}));
+  siteRing.rotation.x=Math.PI/2;siteRing.position.y=0.16;site.add(siteRing);siteStone.position.y=0.24;site.add(siteStone);siteMarker.position.y=1.05;site.add(siteMarker);site.position.set(0,0,-29.2);site.userData.actionTarget={kind:'bridge',ref:{x:0,z:-29.2}};worldGroup.add(site);
+  bridgeBuilt=(save.bridgeLevels||[]).includes(levelNum);bridge={group:bridgeGroup,parts:bridgeParts,site,woodCost:12,stoneCost:8,building:false};bridgeParts.forEach(p=>p.visible=bridgeBuilt);site.visible=!bridgeBuilt;
   const portalGroup = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.28, 12, 24), new THREE.MeshStandardMaterial({ color: 0xf5c542, metalness: 0.7 }));
   ring.position.y = 2.2;
   const inner = new THREE.Mesh(new THREE.CircleGeometry(1.9, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
   inner.position.y = 2.2;
-  portalGroup.add(ring, inner); portalGroup.position.set(0, 0, -24); worldGroup.add(portalGroup);
-  portal = { group: portalGroup, inner, x: 0, z: -24 };
+  portalGroup.add(ring, inner); portalGroup.position.set(0, 0, -85); worldGroup.add(portalGroup);
+  portal = { group: portalGroup, inner, x: 0, z: -85 };
 
   player.position.set(0, 0, 12); pState.velY = 0; pState.onGround = true; pState.yaw = Math.PI; pState.camYaw = 0; pState.autoTarget = null; pState.autoActionCooldown = 0;
   updateHUD();
@@ -701,7 +742,7 @@ function showToast(msg) {
 function updateHUD() {
   const wIdx = Math.floor((levelNum - 1) / 10);
   document.getElementById('hud-level').textContent = `L${levelNum} • ${WORLDS[wIdx].name}`;
-  document.getElementById('hud-objective').textContent = `${t('artifacts')}: ${levelArtifacts}/${levelArtifactsTotal}${!altarSolved ? ' + Altar' : ''}`;
+  document.getElementById('hud-objective').textContent = `${t('artifacts')}: ${levelArtifacts}/${levelArtifactsTotal}${!altarSolved ? ' + Altar' : ''} • Bridge: ${bridgeBuilt ? 'READY' : '12 wood / 8 stones'}`;
   document.getElementById('hud-coins').textContent = save.coins;
   document.getElementById('hud-gems').textContent = save.gems;
   document.getElementById('hud-artifacts').textContent = `${levelArtifacts}/${levelArtifactsTotal}`;
@@ -767,7 +808,9 @@ sprintBtn.addEventListener('pointerdown', e => { e.preventDefault(); pState.spri
 function tryJump() { if (playing && !paused && pState.onGround) { pState.velY = 9.8; pState.onGround = false; audio.jump(); } }
 function performTargetAction(target) {
   if (!target || !target.ref || attackMotion > 0.08) return;
-  const ref = target.ref; attackMotion = 0.42;
+  const ref = target.ref;
+  if (target.kind === 'bridge') { pState.autoTarget = null; openBridgeModal(); return; }
+  attackMotion = 0.42;
   if (target.kind === 'tree') {
     ref.hits++; ref.group.rotation.z = -0.045 * ref.hits;
     if (ref.hits >= 3) { ref.felled = true; ref.fallProgress = 0; ref.r = 0; ref.stump.visible = true; save.wood = (save.wood || 0) + 3; save.choppedTrees = [...new Set([...(save.choppedTrees || []), `${levelNum}:${Math.round(ref.x)}:${Math.round(ref.z)}`])]; persistSave(); updateHUD(); showToast('Tree chopped! +3 wood'); audio.coin(); } else { showToast(`Chopping tree: ${ref.hits}/3`); audio.hit(); }
@@ -783,6 +826,7 @@ function tryInteract() {
   if (!playing || paused) return;
   if (tryCombatAction()) return;
   const px = player.position.x, pz = player.position.z;
+  if (bridge && !bridgeBuilt && Math.hypot(px, pz + 29.2) < 4.2) { openBridgeModal(); return; }
   for (const n of npcs) { if (Math.hypot(px - n.x, pz - n.z) < 3.6) { paused = true; openModal(`<h2>NPC</h2><p class="hint-text">${n.text}</p><div class="modal-footer"><button class="btn" id="m-close">${t('close')}</button></div>`); document.getElementById('m-close').onclick = closeModal; return; } }
   for (const a of altars) { if (!a.solved && Math.hypot(px - a.x, pz - a.z) < 3.8) { showPuzzle(a); return; } }
   showToast(t('pressAction'));
@@ -935,12 +979,18 @@ function animate(now) {
     audio.movement(mag > 0.05 && pState.onGround, isRunning);
     if (mag > 0.05) {
       wx /= mag; wz /= mag;
-      player.position.x += wx * speed * dt; player.position.z += wz * speed * dt;
-      pState.yaw = Math.atan2(wx, wz); player.rotation.y = pState.yaw;
-      pState.walkPhase += dt * speed * 1.4; const swing = Math.sin(pState.walkPhase) * 0.65;
-      if (!heroModelLoaded) { armL.rotation.x = swing; armR.rotation.x = -swing; legL.rotation.x = -swing; legR.rotation.x = swing; }
-    } else if (!heroModelLoaded) { armL.rotation.x *= 0.85; armR.rotation.x *= 0.85; legL.rotation.x *= 0.85; legR.rotation.x *= 0.85; }
-    if (heroModelLoaded) { setHeroMotion(mag > 0.05 ? (isRunning ? 'run' : 'walk') : 'idle'); if (heroMixer) heroMixer.update(dt); }
+    }
+    const desiredVX = mag > 0.05 ? wx * speed : 0, desiredVZ = mag > 0.05 ? wz * speed : 0;
+    const response = mag > 0.05 ? 8.5 : 11;
+    pState.moveVX = THREE.MathUtils.damp(pState.moveVX, desiredVX, response, dt);
+    pState.moveVZ = THREE.MathUtils.damp(pState.moveVZ, desiredVZ, response, dt);
+    const actualSpeed = Math.hypot(pState.moveVX, pState.moveVZ);
+    player.position.x += pState.moveVX * dt; player.position.z += pState.moveVZ * dt;
+    if (actualSpeed > 0.18) { const targetYaw = Math.atan2(pState.moveVX, pState.moveVZ); const yawDelta = Math.atan2(Math.sin(targetYaw - player.rotation.y), Math.cos(targetYaw - player.rotation.y)); player.rotation.y += yawDelta * Math.min(1, dt * 10); pState.yaw = player.rotation.y; }
+    pState.walkPhase += dt * (isRunning ? 11 : 7.2) * (actualSpeed > 0.18 ? 1 : 0);
+    const swing = Math.sin(pState.walkPhase) * (isRunning ? 0.78 : 0.48);
+    if (!heroModelLoaded) { armL.rotation.x = THREE.MathUtils.damp(armL.rotation.x, swing, 10, dt); armR.rotation.x = THREE.MathUtils.damp(armR.rotation.x, -swing, 10, dt); legL.rotation.x = THREE.MathUtils.damp(legL.rotation.x, -swing, 10, dt); legR.rotation.x = THREE.MathUtils.damp(legR.rotation.x, swing, 10, dt); }
+    else if (heroMixer) { setHeroMotion(actualSpeed > 0.25 ? (isRunning ? 'run' : 'walk') : 'idle'); heroMixer.update(dt); }
     if (attackMotion > 0) {
       const progress = 1 - attackMotion / 0.42;
       const swingAngle = Math.sin(progress * Math.PI) * 1.95;
@@ -950,7 +1000,15 @@ function animate(now) {
     } else if (activeWeapon) { activeWeapon.rotation.x *= 0.72; if (Math.abs(activeWeapon.rotation.x) < 0.015) activeWeapon.rotation.x = 0; }
 
     const rDist = Math.hypot(player.position.x, player.position.z);
-    if (rDist > 34) { player.position.x = (player.position.x / rDist) * 34; player.position.z = (player.position.z / rDist) * 34; }
+    if (!bridgeBuilt) { if(rDist>34){player.position.x=(player.position.x/rDist)*34;player.position.z=(player.position.z/rDist)*34;} }
+    else {
+      const onLane=player.position.z<=-30&&player.position.z>=-77&&Math.abs(player.position.x)<=3.15;
+      const onFar=Math.hypot(player.position.x,player.position.z+85)<=23;
+      if(rDist>34&&!onLane&&!onFar){const scale=34/rDist;player.position.x*=scale;player.position.z*=scale;}
+      if(player.position.z<-30&&player.position.z>-77&&Math.abs(player.position.x)>3.15)player.position.x=Math.sign(player.position.x)*3.15;
+      if(player.position.z<-77&&!onFar)player.position.z=-77;
+    }
+    updateBridgeConstruction(dt);
 
     pState.velY -= 25 * dt; player.position.y += pState.velY * dt;
     if (player.position.y <= 0) { player.position.y = 0; pState.velY = 0; pState.onGround = true; }
@@ -995,7 +1053,7 @@ function animate(now) {
     }
 
     if (portal) {
-      const unlocked = (levelArtifacts >= levelArtifactsTotal) && altarSolved;
+      const unlocked = (levelArtifacts >= levelArtifactsTotal) && altarSolved && bridgeBuilt;
       portal.inner.material.color.setHex(unlocked ? 0x22c55e : 0x38bdf8);
       portal.inner.material.opacity = unlocked ? 0.65 : 0.25;
       if (Math.hypot(player.position.x - portal.x, player.position.z - portal.z) < 2.6) {
@@ -1006,7 +1064,7 @@ function animate(now) {
           openModal(`<h2>${t('victory')}</h2><p class="hint-text">Reward: +50 Gold Coins</p><div class="modal-footer">${levelNum < 50 ? `<button class="btn" id="v-next">${t('next')}</button>` : ''}<button class="btn secondary" id="v-menu">${t('menu')}</button></div>`);
           const vn = document.getElementById('v-next'); if (vn) vn.onclick = () => startGame(levelNum + 1);
           document.getElementById('v-menu').onclick = returnToMenu;
-        } else showToast(t('portalLocked'));
+        } else showToast(!bridgeBuilt ? 'Build the bridge on the starting island first!' : t('portalLocked'));
       }
     }
   } else {
