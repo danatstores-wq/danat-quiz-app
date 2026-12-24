@@ -74,6 +74,7 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
   const [nextColor, setNextColor] = useState(() => randomBubble(5));
   const [canSwap, setCanSwap] = useState(true);
   const [aimCol, setAimCol] = useState(4);
+  const [fallingBubbles, setFallingBubbles] = useState([]);
   const [showAd, setShowAd] = useState(false);
   const [adReason, setAdReason] = useState('level');
   const [adCountdown, setAdCountdown] = useState(5);
@@ -96,6 +97,7 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
     setShotColor(randomBubble(count));
     setNextColor(randomBubble(count));
     setCanSwap(true);
+    setFallingBubbles([]);
     setLevelId(id);
     setShowAd(false);
     setPaused(false);
@@ -221,13 +223,18 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
       gained += group.length * 20;
       // Bubbles no longer connected to the ceiling fall away and award bonus points.
       const fallen = removeUnsupported(nextBoard);
-      fallen.board.forEach((line, r) => line.forEach((bubble, c) => {
-        if (bubble !== null && nextBoard[r][c] !== null) return;
-      }));
+      const falling = [];
       for (let r = 0; r < nextBoard.length; r += 1) {
         for (let c = 0; c < nextBoard[r].length; c += 1) {
-          if (nextBoard[r][c] !== null && fallen.board[r][c] === null) gained += 10;
+          if (nextBoard[r][c] !== null && fallen.board[r][c] === null) {
+            gained += 10;
+            falling.push({ row: r, col: c, color: nextBoard[r][c] });
+          }
         }
+      }
+      if (falling.length) {
+        setFallingBubbles(falling);
+        window.setTimeout(() => setFallingBubbles([]), 560);
       }
       for (let r = 0; r < nextBoard.length; r += 1) nextBoard[r] = [...fallen.board[r]];
     }
@@ -308,6 +315,12 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
           onPointerUp={aimAndShoot}
           className="relative mx-auto grid w-full max-w-[360px] grid-cols-8 gap-1 rounded-[24px] border-[3px] border-white/45 bg-sky-900/25 p-2 pb-5 shadow-[inset_0_5px_18px_rgba(255,255,255,.25),0_10px_28px_rgba(0,0,0,.4)] touch-pan-y"
         >
+          <style>{`@keyframes danatBubbleFall { to { transform: translateY(260px) rotate(24deg); opacity: 0; } }`}</style>
+          {fallingBubbles.map(({ row, col, color }) => (
+            <img key={row + '-' + col} src={`${BUBBLE_ASSET}${BUBBLE_FILES[color]}.png`} alt="" aria-hidden="true"
+              className="pointer-events-none absolute z-20 h-[calc((100%-2rem)/9)] w-[calc((100%-2rem)/8)] object-contain"
+              style={{ left: `calc(0.5rem + ${col} * (100% - 1rem) / 8)`, top: `calc(0.5rem + ${row} * (100% - 1rem) / 9)`, animation: 'danatBubbleFall 560ms ease-in forwards' }} />
+          ))}
           {board.flatMap((line, row) => line.map((bubble, col) => (
             <div key={row + '-' + col} className="relative z-[1] aspect-square rounded-full">
               {bubble !== null && <img src={`${BUBBLE_ASSET}${BUBBLE_FILES[bubble]}.png`} alt="" draggable="false" className="absolute inset-0 h-full w-full select-none object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,.38)]" />}
