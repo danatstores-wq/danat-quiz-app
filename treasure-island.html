@@ -28,7 +28,10 @@
   .hud-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .stats-row { display: flex; gap: 12px; align-items: center; font-size: 14px; font-weight: 700; margin-top: 4px; }
   .hp-bar { width: 120px; height: 10px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; margin-top: 4px; }
-  .hp-fill { height: 100%; background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e); width: 100%; transition: width 0.2s; }
+  .hp-fill { height: 100%; background: linear-gradient(90deg, #ef4444, #f97316); width: 100%; transition: width 0.2s; }
+  .stamina-fill { height:100%; width:100%; background:linear-gradient(90deg,#0ea5e9,#22c55e); transition:width .2s; }
+  .meter-wrap { display:flex; align-items:center; gap:7px; margin-top:5px; font-size:10px; font-weight:800; color:#e5e7eb; }
+  .meter-wrap .hp-bar { margin-top:0; width:130px; height:9px; }
   .hud-actions { display: flex; gap: 8px; pointer-events: auto; }
   .icon-btn { background: var(--bg-dark); color: var(--text); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 13px; cursor: pointer; }
   .icon-btn:active { transform: scale(0.95); }
@@ -102,7 +105,8 @@
         <span>🪵 <span id="hud-wood">0</span></span>
         <span>🪨 <span id="hud-stones">0</span></span>
       </div>
-      <div class="hp-bar"><div class="hp-fill" id="hp-fill"></div></div>
+      <div class="meter-wrap"><span>❤️ HP</span><div class="hp-bar"><div class="hp-fill" id="hp-fill"></div></div><span id="hp-text">150/150</span></div>
+      <div class="meter-wrap"><span>⚡ STAMINA</span><div class="hp-bar"><div class="stamina-fill" id="stamina-fill"></div></div><span id="stamina-text">100/100</span></div>
     </div>
     <div class="hud-actions">
       <button class="icon-btn" id="btn-hud-inv" title="Inventory">🎒</button>
@@ -230,7 +234,7 @@ const NPCS_LINES = [
 
 const SAVE_KEY = 'treasure_island_lost_kingdom_v1';
 const defaultState = {
-  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, stones: 0, choppedTrees: [], bridgeLevels: [], achievements: [],
+  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, stones: 0, shieldLevel: 0, choppedTrees: [], bridgeLevels: [], achievements: [],
   selectedCharacter: null,
   settings: { lang: 'en', graphics: 'medium', musicVol: 0.4, sfxVol: 0.7 }
 };
@@ -375,7 +379,8 @@ applyGraphics();
 let worldGroup = new THREE.Group();
 scene.add(worldGroup);
 
-let playing = false, paused = false, levelNum = 1, hp = 100, levelArtifacts = 0, levelArtifactsTotal = 3, altarSolved = false;
+let playing = false, paused = false, levelNum = 1, hp = 150, maxHp = 150, stamina = 100, levelArtifacts = 0, levelArtifactsTotal = 3, altarSolved = false;
+const maxStamina = () => 100 + Math.min(3, Math.max(0, Number(save.shieldLevel) || 0)) * 25;
 let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], rocks = [], obstacles = [], portal = null, waterMesh = null;
 let bridge = null, bridgeBuilt = false, bridgeBuildTimer = 0;
 const enemyLoader = new GLTFLoader();
@@ -597,7 +602,7 @@ function applyCharacter(type) {
 applyCharacter(save.selectedCharacter || 'knight');
 scene.add(player);
 
-const pState = { velY: 0, onGround: true, yaw: 0, camYaw: 0, sprint: false, walkPhase: 0, moveVX: 0, moveVZ: 0, hitCooldown: 0 };
+const pState = { velY: 0, onGround: true, yaw: 0, camYaw: 0, sprint: false, walkPhase: 0, moveVX: 0, moveVZ: 0, hitCooldown: 0, lastDamageAt: 0, hudTimer: 0 };
 
 function seededRand(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
@@ -649,7 +654,7 @@ function buildLevel(num) {
   levelArtifacts = 0;
   levelArtifactsTotal = 2 + Math.min(4, Math.floor((levelNum - 1) / 10));
   altarSolved = (levelNum % 2 === 1);
-  hp = 100;
+  maxHp = 150; hp = maxHp; stamina = maxStamina(); pState.lastDamageAt = 0; pState.hudTimer = 0;
 
   scene.background = new THREE.Color(wCfg.sky);
   scene.fog = new THREE.FogExp2(wCfg.fog, 0.011);
@@ -720,7 +725,7 @@ function buildLevel(num) {
     const placeholder = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 1.1), new THREE.MeshStandardMaterial({ color: type === 'boar' ? 0x8b5e34 : 0x64748b }));
     placeholder.position.y = type === 'orc' ? 0.4 : 0.8; if (type === 'orc') placeholder.scale.setScalar(0.5); placeholder.castShadow = true; enemyRoot.add(placeholder);
     enemyRoot.position.set(ex, 0, ez); enemyRoot.userData.actionTarget = { kind: 'enemy', ref: null }; worldGroup.add(enemyRoot);
-    const enemy = { type, mesh: enemyRoot, placeholder, model: null, mixer: null, actions: null, activeAction: null, ox: ex, oz: ez, x: ex, z: ez, hp: type === 'boar' ? 4 : 3, speed: (type === 'boar' ? 3.25 : 2.6) + worldIdx * 0.4, phase: rand() * Math.PI * 2 };
+    const enemy = { type, mesh: enemyRoot, placeholder, model: null, mixer: null, actions: null, activeAction: null, ox: ex, oz: ez, x: ex, z: ez, hp: type === 'boar' ? 3 : 2, speed: (type === 'boar' ? 2.75 : 2.25) + worldIdx * 0.25, phase: rand() * Math.PI * 2 };
     enemyRoot.userData.actionTarget.ref = enemy; enemies.push(enemy); loadEnemyModel(enemy);
   }
 
@@ -782,7 +787,13 @@ function updateHUD() {
   document.getElementById('hud-artifacts').textContent = `${levelArtifacts}/${levelArtifactsTotal}`;
   document.getElementById('hud-wood').textContent = save.wood || 0;
   document.getElementById('hud-stones').textContent = save.stones || 0;
-  document.getElementById('hp-fill').style.width = `${Math.max(0, hp)}%`;
+  const hpRatio = Math.max(0, Math.min(1, hp / maxHp));
+  const staminaCap = maxStamina();
+  const staminaRatio = Math.max(0, Math.min(1, stamina / staminaCap));
+  document.getElementById('hp-fill').style.width = `${hpRatio * 100}%`;
+  document.getElementById('hp-text').textContent = `${Math.ceil(hp)}/${maxHp}`;
+  document.getElementById('stamina-fill').style.width = `${staminaRatio * 100}%`;
+  document.getElementById('stamina-text').textContent = `${Math.ceil(stamina)}/${staminaCap}`;
 }
 
 const keys = {};
@@ -854,6 +865,9 @@ function performTargetAction(target) {
   if (!target || !target.ref || attackMotion > 0.08) return;
   const ref = target.ref;
   if (target.kind === 'bridge') { pState.autoTarget = null; openBridgeModal(); return; }
+  const actionCost = target.kind === 'enemy' ? 10 : (target.kind === 'rock' ? 3 : 2);
+  if (stamina < actionCost) { showToast('Rest for a moment to recover stamina.'); pState.autoTarget = null; return; }
+  stamina = Math.max(0, stamina - actionCost);
   attackMotion = 0.42;
   if (target.kind === 'tree') {
     ref.hits++; ref.group.rotation.z = -0.045 * ref.hits;
@@ -862,7 +876,7 @@ function performTargetAction(target) {
     ref.hits++; ref.mesh.scale.multiplyScalar(0.88); ref.mesh.rotation.z += 0.16;
     if (ref.hits >= 3) { ref.broken = true; ref.group.visible = false; save.stones = (save.stones || 0) + 2; persistSave(); updateHUD(); showToast('Stone deposit broken! +2 stones'); audio.coin(); } else { showToast(`Breaking stone: ${ref.hits}/3`); audio.hit(); }
   } else if (target.kind === 'enemy') {
-    ref.hp -= 1; if (ref.actions && ref.actions.hurt) setEnemyAction(ref, 'hurt');
+    ref.hp -= 2; if (ref.actions && ref.actions.hurt) setEnemyAction(ref, 'hurt');
     if (ref.hp <= 0) { ref.mesh.visible = false; save.coins += 5; persistSave(); updateHUD(); showToast('Enemy defeated! +5 coins'); } else { showToast('Hit!'); } audio.hit();
   }
 }
@@ -884,6 +898,9 @@ function tryCombatAction() {
   const targetTree = nearbyTree && (!nearbyEnemy || Math.hypot(px-nearbyTree.x,pz-nearbyTree.z) <= Math.hypot(px-nearbyEnemy.x,pz-nearbyEnemy.z)) ? nearbyTree : null;
   const targetEnemy = targetTree ? null : nearbyEnemy;
   if (!targetTree && !targetEnemy) { showToast('Move closer to a tree or enemy, then press ACTION.'); return false; }
+  const actionCost = targetEnemy ? 10 : (nearbyTree ? 2 : 3);
+  if (stamina < actionCost) { showToast('Rest for a moment to recover stamina.'); return false; }
+  stamina = Math.max(0, stamina - actionCost);
   attackMotion = 0.42; pState.attackTarget = targetTree || targetEnemy; pState.attackKind = targetTree ? 'tree' : 'enemy';
   if (targetTree) {
     targetTree.hits++;
@@ -895,7 +912,7 @@ function tryCombatAction() {
       persistSave(); updateHUD(); showToast('Tree chopped! +3 wood'); audio.coin();
     } else audio.hit();
   } else {
-    targetEnemy.hp -= 1; targetEnemy.mesh.scale.setScalar(0.88);
+    targetEnemy.hp -= 2; targetEnemy.mesh.scale.setScalar(0.88);
     if (targetEnemy.actions && targetEnemy.actions.hurt) setEnemyAction(targetEnemy, 'hurt');
     setTimeout(() => { if (targetEnemy.mesh) targetEnemy.mesh.scale.setScalar(1); }, 150);
     if (targetEnemy.hp <= 0) { targetEnemy.mesh.visible = false; save.coins += 5; persistSave(); updateHUD(); showToast('Enemy defeated! +5 coins'); }
@@ -949,7 +966,14 @@ function openLevels(worldId) {
 }
 function openInventory() {
   paused = true;
-  openModal(`<h2>${t('inventory')}</h2><div class="inv-grid"><div class="inv-item">🪙 ${t('coins')}<div class="inv-val">${save.coins}</div></div><div class="inv-item">🪨 Stones<div class="inv-val">${save.stones || 0}</div></div><div class="inv-item">🪵 Wood<div class="inv-val">${save.wood || 0}</div></div><div class="inv-item">💎 ${t('gems')}<div class="inv-val">${save.gems}</div></div><div class="inv-item">🗝️ ${t('keys')}<div class="inv-val">${save.keys}</div></div><div class="inv-item">🗿 ${t('artifacts')}<div class="inv-val">${save.artifacts}</div></div></div><div class="modal-footer"><button class="btn" id="m-close">${t('close')}</button></div>`);
+  const shieldLevel = Math.min(3, Math.max(0, Number(save.shieldLevel) || 0));
+  const shieldCost = 50 + shieldLevel * 50;
+  openModal(`<h2>${t('inventory')}</h2><div class="inv-grid"><div class="inv-item">🪙 ${t('coins')}<div class="inv-val">${save.coins}</div></div><div class="inv-item">🪨 Stones<div class="inv-val">${save.stones || 0}</div></div><div class="inv-item">🪵 Wood<div class="inv-val">${save.wood || 0}</div></div><div class="inv-item">💎 ${t('gems')}<div class="inv-val">${save.gems}</div></div><div class="inv-item">🗝️ ${t('keys')}<div class="inv-val">${save.keys}</div></div><div class="inv-item">🗿 ${t('artifacts')}<div class="inv-val">${save.artifacts}</div></div><div class="inv-item">🛡️ Shield Level<div class="inv-val">${shieldLevel}/3</div><small>+25 maximum stamina per upgrade</small></div></div><div class="modal-footer"><button class="btn secondary" id="upgrade-shield" ${shieldLevel>=3 || save.coins<shieldCost?'disabled':''}>${shieldLevel>=3?'MAX SHIELD':`Upgrade Shield (+25 stamina) • ${shieldCost} coins`}</button><button class="btn" id="m-close">${t('close')}</button></div>`);
+  document.getElementById('upgrade-shield').onclick = () => {
+    if (shieldLevel >= 3 || save.coins < shieldCost) return;
+    save.coins -= shieldCost; save.shieldLevel = shieldLevel + 1; stamina = Math.min(maxStamina(), stamina + 25);
+    persistSave(); updateHUD(); showToast('Shield upgraded! Maximum stamina increased by 25.'); openInventory();
+  };
   document.getElementById('m-close').onclick = closeModal;
 }
 function openAchievements() {
@@ -1018,19 +1042,25 @@ function animate(now) {
       wx += ix * cos + iz * sin;
       wz += -ix * sin + iz * cos;
     }
-    const mag = Math.hypot(wx, wz), isRunning = pState.sprint || keys['ShiftLeft'] || keys['ShiftRight'];
-    const speed = isRunning ? 13 : 8.5;
+    const mag = Math.hypot(wx, wz), wantsRun = pState.sprint || keys['ShiftLeft'] || keys['ShiftRight'];
+    const isRunning = wantsRun && stamina > 0.5;
+    const speed = isRunning ? 9.8 : 6.8;
+    if (isRunning && mag > 0.05) stamina = Math.max(0, stamina - 18 * dt);
+    else stamina = Math.min(maxStamina(), stamina + 15 * dt);
+    if (performance.now() / 1000 - pState.lastDamageAt > 8) hp = Math.min(maxHp, hp + 3.5 * dt);
+    pState.hudTimer += dt;
+    if (pState.hudTimer >= 0.12) { pState.hudTimer = 0; updateHUD(); }
     audio.movement(mag > 0.05 && pState.onGround, isRunning);
     if (mag > 0.05) {
       wx /= mag; wz /= mag;
     }
     const desiredVX = mag > 0.05 ? wx * speed : 0, desiredVZ = mag > 0.05 ? wz * speed : 0;
-    const response = mag > 0.05 ? 8.5 : 11;
+    const response = mag > 0.05 ? 7 : 9;
     pState.moveVX = THREE.MathUtils.damp(pState.moveVX, desiredVX, response, dt);
     pState.moveVZ = THREE.MathUtils.damp(pState.moveVZ, desiredVZ, response, dt);
     const actualSpeed = Math.hypot(pState.moveVX, pState.moveVZ);
     player.position.x += pState.moveVX * dt; player.position.z += pState.moveVZ * dt;
-    if (actualSpeed > 0.18) { const targetYaw = Math.atan2(pState.moveVX, pState.moveVZ); const yawDelta = Math.atan2(Math.sin(targetYaw - player.rotation.y), Math.cos(targetYaw - player.rotation.y)); player.rotation.y += yawDelta * Math.min(1, dt * 10); pState.yaw = player.rotation.y; }
+    if (actualSpeed > 0.18) { const targetYaw = Math.atan2(pState.moveVX, pState.moveVZ); const yawDelta = Math.atan2(Math.sin(targetYaw - player.rotation.y), Math.cos(targetYaw - player.rotation.y)); player.rotation.y += yawDelta * Math.min(1, dt * 8); pState.yaw = player.rotation.y; }
     pState.walkPhase += dt * (isRunning ? 11 : 7.2) * (actualSpeed > 0.18 ? 1 : 0);
     const swing = Math.sin(pState.walkPhase) * (isRunning ? 0.78 : 0.48);
     if (!heroModelLoaded) { armL.rotation.x = THREE.MathUtils.damp(armL.rotation.x, swing, 10, dt); armR.rotation.x = THREE.MathUtils.damp(armR.rotation.x, -swing, 10, dt); legL.rotation.x = THREE.MathUtils.damp(legL.rotation.x, -swing, 10, dt); legR.rotation.x = THREE.MathUtils.damp(legR.rotation.x, swing, 10, dt); }
@@ -1091,7 +1121,7 @@ function animate(now) {
       e.mesh.position.set(e.x, 0, e.z); e.mesh.rotation.y = Math.atan2(dx, dz);
       if (e.mixer) e.mixer.update(dt);
       if (distP < 1.65 && pState.hitCooldown <= 0) {
-        hp -= e.type === 'boar' ? 25 : 20; pState.hitCooldown = 1.1; audio.hit(); updateHUD();
+        hp -= e.type === 'boar' ? 12 : 8; pState.lastDamageAt = performance.now() / 1000; pState.hitCooldown = 1.35; audio.hit(); updateHUD();
         if (hp <= 0) { paused = true; openModal(`<h2>${t('defeat')}</h2><div class="modal-footer"><button class="btn" id="d-ret">${t('retry')}</button><button class="btn secondary" id="d-menu">${t('menu')}</button></div>`); document.getElementById('d-ret').onclick = () => startGame(levelNum); document.getElementById('d-menu').onclick = returnToMenu; }
       }
     }
