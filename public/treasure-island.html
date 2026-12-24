@@ -767,10 +767,35 @@ function setTouchMoveTarget(e) {
   movePointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   moveRaycaster.setFromCamera(movePointer, camera);
   if (moveRaycaster.ray.intersectPlane(groundPlane, groundHit)) {
-    const distance = Math.hypot(groundHit.x, groundHit.z);
-    const limit = 33.5;
-    const scale = distance > limit ? limit / distance : 1;
-    moveTarget = { x: groundHit.x * scale, z: groundHit.z * scale };
+    let tx = groundHit.x;
+    let tz = groundHit.z;
+    if (!bridgeBuilt) {
+      const distance = Math.hypot(tx, tz);
+      const limit = 33.5;
+      if (distance > limit) {
+        const scale = limit / distance;
+        tx *= scale;
+        tz *= scale;
+      }
+    } else {
+      // After construction, allow destinations on the bridge deck and the far island.
+      const onBridgeDeck = tz <= -30 && tz >= -77;
+      const onFarIsland = Math.hypot(tx, tz + 85) <= 23;
+      if (onBridgeDeck) {
+        // Keep the destination safely between the bridge rails.
+        tx = THREE.MathUtils.clamp(tx, -2.0, 2.0);
+      } else if (!onFarIsland) {
+        // Water and out-of-world taps remain constrained to the starting island.
+        const distance = Math.hypot(tx, tz);
+        const limit = 33.5;
+        if (distance > limit) {
+          const scale = limit / distance;
+          tx *= scale;
+          tz *= scale;
+        }
+      }
+    }
+    moveTarget = { x: tx, z: tz };
   }
 }
 
