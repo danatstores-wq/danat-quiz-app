@@ -76,6 +76,7 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
   const [aimAngle, setAimAngle] = useState(0);
   const [flightPath, setFlightPath] = useState(null);
   const [flightColor, setFlightColor] = useState(0);
+  const [flightLanding, setFlightLanding] = useState(null);
   const [fallingBubbles, setFallingBubbles] = useState([]);
   const [showAd, setShowAd] = useState(false);
   const [adReason, setAdReason] = useState('level');
@@ -100,6 +101,8 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
     setNextColor(randomBubble(count));
     setCanSwap(true);
     setFallingBubbles([]);
+    setFlightPath(null);
+    setFlightLanding(null);
     setLevelId(id);
     setShowAd(false);
     setPaused(false);
@@ -207,21 +210,27 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
     }
 
     flightPoints.push({ x, y });
-    setFlightColor(shotColor);
-    setFlightPath(flightPoints);
-    window.setTimeout(() => setFlightPath(null), 720);
-
     if (!attach) {
       const col = Math.max(0, Math.min(7, Math.round(x / cellW - 0.5)));
       const emptyRow = [...board].map((line, index) => ({ line, index })).find(item => item.line[col] === null)?.index;
       if (emptyRow !== undefined) attach = { row: emptyRow, col };
     }
     if (!attach || board[attach.row]?.[attach.col] !== null) {
+      setFlightPath(null);
+      setFlightLanding(null);
       setAdReason('gameover');
       setShowAd(true);
       setPaused(true);
       return;
     }
+
+    setFlightColor(shotColor);
+    setFlightLanding(attach);
+    setFlightPath(flightPoints);
+    window.setTimeout(() => {
+      setFlightPath(null);
+      setFlightLanding(null);
+    }, 650);
 
     const nextBoard = board.map(line => [...line]);
     nextBoard[attach.row][attach.col] = shotColor;
@@ -332,7 +341,7 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
           {flightPath && <svg className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible" viewBox={`0 0 ${gridRef.current?.clientWidth || 360} ${gridRef.current?.clientHeight || 420}`} preserveAspectRatio="none">
             <path d={flightPath.map((point, index) => (index ? 'L ' : 'M ') + point.x + ' ' + point.y).join(' ')} fill="none" stroke="rgba(255,255,255,.28)" strokeWidth="2" strokeDasharray="5 7" />
             <image href={BUBBLE_ASSET + BUBBLE_FILES[flightColor] + '.png'} x="-12" y="-12" width="24" height="24">
-              <animateMotion dur="650ms" fill="freeze" path={flightPath.map((point, index) => (index ? 'L ' : 'M ') + point.x + ' ' + point.y).join(' ')} />
+              <animateMotion dur="650ms" fill="remove" path={flightPath.map((point, index) => (index ? 'L ' : 'M ') + point.x + ' ' + point.y).join(' ')} />
             </image>
           </svg>}
           {fallingBubbles.map(({ row, col, color }) => (
@@ -342,7 +351,7 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
           ))}
           {board.flatMap((line, row) => line.map((bubble, col) => (
             <div key={row + '-' + col} className="relative z-[1] aspect-square rounded-full">
-              {bubble !== null && <img src={`${BUBBLE_ASSET}${BUBBLE_FILES[bubble]}.png`} alt="" draggable="false" className="absolute inset-0 h-full w-full select-none object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,.38)]" />}
+              {bubble !== null && !(flightPath && flightLanding?.row === row && flightLanding?.col === col) && <img src={`${BUBBLE_ASSET}${BUBBLE_FILES[bubble]}.png`} alt="" draggable="false" className="absolute inset-0 h-full w-full select-none object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,.38)]" />}
             </div>
           )))}
         </div>
