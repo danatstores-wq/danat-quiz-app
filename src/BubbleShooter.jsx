@@ -75,6 +75,7 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
   const [canSwap, setCanSwap] = useState(true);
   const [aimAngle, setAimAngle] = useState(0);
   const [flightPath, setFlightPath] = useState(null);
+  const [flightColor, setFlightColor] = useState(0);
   const [fallingBubbles, setFallingBubbles] = useState([]);
   const [showAd, setShowAd] = useState(false);
   const [adReason, setAdReason] = useState('level');
@@ -206,6 +207,7 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
     }
 
     flightPoints.push({ x, y });
+    setFlightColor(shotColor);
     setFlightPath(flightPoints);
     window.setTimeout(() => setFlightPath(null), 720);
 
@@ -329,7 +331,7 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
           <style>{`@keyframes danatBubbleFall { to { transform: translateY(260px) rotate(24deg); opacity: 0; } }`}</style>
           {flightPath && <svg className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible" viewBox={`0 0 ${gridRef.current?.clientWidth || 360} ${gridRef.current?.clientHeight || 420}`} preserveAspectRatio="none">
             <path d={flightPath.map((point, index) => (index ? 'L ' : 'M ') + point.x + ' ' + point.y).join(' ')} fill="none" stroke="rgba(255,255,255,.28)" strokeWidth="2" strokeDasharray="5 7" />
-            <image href={BUBBLE_ASSET + BUBBLE_FILES[shotColor] + '.png'} x="-12" y="-12" width="24" height="24">
+            <image href={BUBBLE_ASSET + BUBBLE_FILES[flightColor] + '.png'} x="-12" y="-12" width="24" height="24">
               <animateMotion dur="650ms" fill="freeze" path={flightPath.map((point, index) => (index ? 'L ' : 'M ') + point.x + ' ' + point.y).join(' ')} />
             </image>
           </svg>}
