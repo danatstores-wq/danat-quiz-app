@@ -497,7 +497,7 @@ function addKnightEquipment(model) {
 async function loadKnightHero(token) {
   try {
     const gltf = await heroLoader.loadAsync('/images/treasure-island/animatedKnightInPlateArmour.glb');
-    if (token !== heroLoadToken || !player.parent) return;
+    if (token !== heroLoadToken) return;
     const model = gltf.scene;
     model.traverse(o => { if (o.isMesh) { o.castShadow=true; o.receiveShadow=true; } });
     const bounds = new THREE.Box3().setFromObject(model);
@@ -598,7 +598,7 @@ function applyCharacter(type) {
   }
   player.scale.setScalar(0.64);
   attackMotion = 0;
-  if (knight) loadKnightHero(token);
+  loadKnightHero(token);
 }
 applyCharacter(save.selectedCharacter || 'knight');
 scene.add(player);
