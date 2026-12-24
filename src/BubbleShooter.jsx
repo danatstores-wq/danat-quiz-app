@@ -4,9 +4,9 @@ import { playCannonShot, primeGameAudio } from './gameAudio';
 const BUBBLE_ASSET = `${import.meta.env.BASE_URL}images/bubble/`;
 const BUBBLE_FILES = ['red', 'blue', 'yellow', 'purpple', 'green', 'orange', 'pink', 'cyan', 'deep'];
 const LEVELS = [
-  { id: 'easy', moves: 40, target: 700, colors: 5, rows: 4 },
-  { id: 'medium', moves: 32, target: 1200, colors: 7, rows: 5 },
-  { id: 'hard', moves: 25, target: 1800, colors: 9, rows: 6 },
+  { id: 'easy', moves: 40, target: 1000, colors: 5, rows: 4 },
+  { id: 'medium', moves: 32, target: 2000, colors: 7, rows: 5 },
+  { id: 'hard', moves: 25, target: 3000, colors: 9, rows: 6 },
 ];
 
 const trText = (language, en, fr, ar) =>
