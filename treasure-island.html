@@ -474,24 +474,35 @@ function setHeroMotion(name) {
   heroActiveAction = next;
 }
 function addKnightEquipment(model) {
-  const rightHand = model.getObjectByName('Hand_R') || model.getObjectByName('hand_r');
-  const leftHand = model.getObjectByName('Hand_L') || model.getObjectByName('hand_l');
+  const bones = [];
+  model.traverse(o => { if (o.isBone) bones.push(o); });
+  const rightHand = model.getObjectByName('Hand_R') || model.getObjectByName('hand_r') ||
+    bones.find(b => /right.*(hand|wrist)|(hand|wrist).*right/i.test(b.name));
+  const leftHand = model.getObjectByName('Hand_L') || model.getObjectByName('hand_l') ||
+    bones.find(b => /left.*(hand|wrist)|(hand|wrist).*left/i.test(b.name));
+  // Always create the sword. Some GLB exports have unnamed or differently named
+  // hand bones, so the old exact-name lookup silently omitted the weapon.
+  const sword = new THREE.Group();
+  const silver = makeMat(0xcbd5e1, 0.85, 0.2), gold = makeMat(0xd6a637, 0.75, 0.25), leather = makeMat(0x59351f, 0.05, 0.85);
+  addHeroMesh(sword, new THREE.BoxGeometry(0.075, 0.82, 0.045), silver, [0, 0.48, 0]);
+  addHeroMesh(sword, new THREE.ConeGeometry(0.055, 0.2, 6), silver, [0, 0.99, 0]);
+  addHeroMesh(sword, new THREE.BoxGeometry(0.34, 0.075, 0.09), gold, [0, 0.04, 0]);
+  addHeroMesh(sword, new THREE.CylinderGeometry(0.045, 0.045, 0.25, 8), leather, [0, -0.12, 0]);
   if (rightHand) {
-    const sword = new THREE.Group();
-    const silver = makeMat(0xcbd5e1, 0.85, 0.2), gold = makeMat(0xd6a637, 0.75, 0.25), leather = makeMat(0x59351f, 0.05, 0.85);
-    addHeroMesh(sword, new THREE.BoxGeometry(0.075, 0.82, 0.045), silver, [0, 0.48, 0]);
-    addHeroMesh(sword, new THREE.ConeGeometry(0.055, 0.2, 6), silver, [0, 0.99, 0]);
-    addHeroMesh(sword, new THREE.BoxGeometry(0.34, 0.075, 0.09), gold, [0, 0.04, 0]);
-    addHeroMesh(sword, new THREE.CylinderGeometry(0.045, 0.045, 0.25, 8), leather, [0, -0.12, 0]);
-    sword.position.set(0, -0.08, 0.02); sword.rotation.z = -0.18; rightHand.add(sword); activeWeapon = sword;
+    sword.position.set(0, -0.08, 0.02); sword.rotation.z = -0.18; rightHand.add(sword);
+  } else {
+    // Fallback in the knight's right-hand area in model-local coordinates.
+    sword.position.set(0.29, 0.36, 0.12); sword.rotation.set(0.12, 0, -0.32); model.add(sword);
+    console.warn('Knight GLB has no recognizable right-hand bone; using visible hand-position fallback.');
   }
+  activeWeapon = sword;
   if (leftHand) {
     const shield = new THREE.Group();
     const blue = makeMat(0x174a80, 0.35, 0.35), trim = makeMat(0xe0b544, 0.7, 0.25);
     const shape = new THREE.Shape(); shape.moveTo(-0.3,0.38); shape.lineTo(0.3,0.38); shape.lineTo(0.27,-0.12); shape.quadraticCurveTo(0,-0.55,-0.27,-0.12); shape.closePath();
     const plate = new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:0.07,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:0.025,bevelThickness:0.025}),blue); plate.castShadow=true; shield.add(plate);
     const border = new THREE.Mesh(new THREE.ShapeGeometry(shape),trim); border.position.z=0.075; border.scale.set(0.88,0.9,1); shield.add(border);
-    const emblem = addHeroMesh(shield,new THREE.OctahedronGeometry(0.12),trim,[0,0.02,0.1]);
+    addHeroMesh(shield,new THREE.OctahedronGeometry(0.12),trim,[0,0.02,0.1]);
     shield.position.set(0,-0.12,0.02); shield.rotation.y=Math.PI; leftHand.add(shield);
   }
 }
