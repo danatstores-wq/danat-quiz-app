@@ -380,6 +380,38 @@ let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], rocks =
 let bridge = null, bridgeBuilt = false, bridgeBuildTimer = 0;
 const enemyLoader = new GLTFLoader();
 const enemyAssetCache = new Map();
+const treeLoader = new GLTFLoader();
+const treeAssetCache = new Map();
+function getTreeAsset(type) {
+  if (!treeAssetCache.has(type)) {
+    const path = type === 'pine' ? '/images/treasure-island/pine-tree.glb' : '/images/treasure-island/oak-tree.glb';
+    treeAssetCache.set(type, treeLoader.loadAsync(path));
+  }
+  return treeAssetCache.get(type);
+}
+async function replaceWithTreeModel(group, type) {
+  try {
+    const gltf = await getTreeAsset(type);
+    if (!group || !group.parent) return;
+    const model = cloneSkeleton(gltf.scene);
+    model.traverse(obj => {
+      if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; }
+    });
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    bounds.getSize(size); bounds.getCenter(center);
+    if (!Number.isFinite(size.y) || size.y < 0.01) return;
+    const scale = 6.2 / size.y;
+    model.scale.setScalar(scale);
+    model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    // Keep the action target on the parent group while swapping only its visual model.
+    while (group.children.length) group.remove(group.children[0]);
+    group.add(model);
+  } catch (error) {
+    console.warn('Tree GLB could not be loaded; keeping procedural tree.', type, error);
+  }
+}
 function getEnemyAsset(type) {
   if (!enemyAssetCache.has(type)) {
     const path = type === 'boar' ? '/images/treasure-island/war-boar.glb' : '/images/treasure-island/orc-cook.glb';
@@ -637,6 +669,8 @@ function buildLevel(num) {
     const g = createNaturalTree(rand, wCfg.tree);
     g.userData.actionTarget = { kind: 'tree', ref: null };
     g.position.set(tx, 0, tz); worldGroup.add(g);
+    // Alternate realistic oak and pine assets; retain the procedural tree if loading fails.
+    replaceWithTreeModel(g, (i + levelNum) % 2 === 0 ? 'oak' : 'pine');
     const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.72, 12), new THREE.MeshStandardMaterial({ color: 0x8b5a32 })); stump.position.set(tx, 0.36, tz); stump.visible = false; stump.castShadow = true; worldGroup.add(stump);
     const treeKey = `${levelNum}:${Math.round(tx)}:${Math.round(tz)}`;
     const alreadyChopped = (save.choppedTrees || []).includes(treeKey);
@@ -767,10 +801,20 @@ function setTouchMoveTarget(e) {
   movePointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   moveRaycaster.setFromCamera(movePointer, camera);
   if (moveRaycaster.ray.intersectPlane(groundPlane, groundHit)) {
-    const distance = Math.hypot(groundHit.x, groundHit.z);
-    const limit = 33.5;
-    const scale = distance > limit ? limit / distance : 1;
-    moveTarget = { x: groundHit.x * scale, z: groundHit.z * scale };
+    let tx = groundHit.x, tz = groundHit.z;
+    if (!bridgeBuilt) {
+      const distance = Math.hypot(tx, tz), limit = 33.5;
+      if (distance > limit) { const scale = limit / distance; tx *= scale; tz *= scale; }
+    } else {
+      const onBridgeDeck = tz <= -30 && tz >= -77;
+      const onFarIsland = Math.hypot(tx, tz + 85) <= 23;
+      if (onBridgeDeck) tx = THREE.MathUtils.clamp(tx, -2.0, 2.0);
+      else if (!onFarIsland) {
+        const distance = Math.hypot(tx, tz), limit = 33.5;
+        if (distance > limit) { const scale = limit / distance; tx *= scale; tz *= scale; }
+      }
+    }
+    moveTarget = { x: tx, z: tz };
   }
 }
 
