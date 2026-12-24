@@ -389,7 +389,7 @@ const treeLoader = new GLTFLoader();
 const treeAssetCache = new Map();
 function getTreeAsset(type) {
   if (!treeAssetCache.has(type)) {
-    const path = type === 'pine' ? '/images/treasure-island/pine-tree.glb' : '/images/treasure-island/oak-tree.glb';
+    const path = type === 'pine' ? './images/treasure-island/pine-tree.glb' : './images/treasure-island/oak-tree.glb';
     treeAssetCache.set(type, treeLoader.loadAsync(path));
   }
   return treeAssetCache.get(type);
@@ -419,7 +419,7 @@ async function replaceWithTreeModel(group, type) {
 }
 function getEnemyAsset(type) {
   if (!enemyAssetCache.has(type)) {
-    const path = type === 'boar' ? '/images/treasure-island/war-boar.glb' : '/images/treasure-island/orc-cook.glb';
+    const path = type === 'boar' ? './images/treasure-island/war-boar.glb' : './images/treasure-island/orc-cook.glb';
     enemyAssetCache.set(type, enemyLoader.loadAsync(path));
   }
   return enemyAssetCache.get(type);
@@ -496,7 +496,7 @@ function addKnightEquipment(model) {
 }
 async function loadKnightHero(token) {
   try {
-    const gltf = await heroLoader.loadAsync('./images/treasure-island/animatedKnightInPlateArmour.glb');
+    const gltf = await heroLoader.loadAsync('../images/treasure-island/animatedKnightInPlateArmour.glb');
     if (token !== heroLoadToken) return;
     const model = gltf.scene;
     model.traverse(o => { if (o.isMesh) { o.castShadow=true; o.receiveShadow=true; } });
@@ -757,7 +757,7 @@ function spawnCollectible(type, x, z) {
     const coin = new THREE.Group();
     const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.13, 32), new THREE.MeshStandardMaterial({ color: 0xd69b16, metalness: 0.82, roughness: 0.28 }));
     edge.rotation.x = Math.PI / 2; edge.castShadow = true; coin.add(edge);
-    const texture = new THREE.TextureLoader().load('/images/treasure-island/danat-coin.png');
+    const texture = new THREE.TextureLoader().load('./images/treasure-island/danat-coin.png');
     texture.colorSpace = THREE.SRGBColorSpace;
     const faceMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, depthWrite: false });
     const topFace = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), faceMaterial);
