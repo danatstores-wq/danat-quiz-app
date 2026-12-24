@@ -665,7 +665,7 @@ function buildLevel(num) {
   portalGroup.add(ring, inner); portalGroup.position.set(0, 0, -24); worldGroup.add(portalGroup);
   portal = { group: portalGroup, inner, x: 0, z: -24 };
 
-  player.position.set(0, 0, 12); pState.velY = 0; pState.onGround = true; pState.yaw = Math.PI; pState.camYaw = 0;
+  player.position.set(0, 0, 12); pState.velY = 0; pState.onGround = true; pState.yaw = Math.PI; pState.camYaw = 0; pState.autoTarget = null; pState.autoActionCooldown = 0;
   updateHUD();
   showToast(`${wCfg.name} — Level ${levelNum}`);
 }
@@ -735,6 +735,10 @@ function setTouchMoveTarget(e) {
 
 canvas.addEventListener('pointerdown', e => {
   if (!playing || paused) return;
+  const rect = canvas.getBoundingClientRect(); movePointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; movePointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1; moveRaycaster.setFromCamera(movePointer, camera);
+  const hit = moveRaycaster.intersectObjects(worldGroup.children, true).find(h => { let o = h.object; while (o && o !== worldGroup) { if (o.userData && o.userData.actionTarget) return true; o = o.parent; } return false; });
+  if (hit) { let o = hit.object; while (o && o !== worldGroup && !(o.userData && o.userData.actionTarget)) o = o.parent; const actionTarget = o && o.userData.actionTarget; if (actionTarget && actionTarget.ref) { pState.autoTarget = actionTarget; pState.autoActionCooldown = 0; moveTarget = null; if (e.pointerType === 'touch' || e.pointerType === 'pen') { touchMovePointerId = e.pointerId; if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } return; } }
+  pState.autoTarget = null;
   if (e.pointerType === 'touch' || e.pointerType === 'pen') {
     touchMovePointerId = e.pointerId;
     if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
@@ -857,7 +861,7 @@ function openLevels(worldId) {
 }
 function openInventory() {
   paused = true;
-  openModal(`<h2>${t('inventory')}</h2><div class="inv-grid"><div class="inv-item">🪙 ${t('coins')}<div class="inv-val">${save.coins}</div></div><div class="inv-item">💎 ${t('gems')}<div class="inv-val">${save.gems}</div></div><div class="inv-item">🗝️ ${t('keys')}<div class="inv-val">${save.keys}</div></div><div class="inv-item">🗿 ${t('artifacts')}<div class="inv-val">${save.artifacts}</div></div></div><div class="modal-footer"><button class="btn" id="m-close">${t('close')}</button></div>`);
+  openModal(`<h2>${t('inventory')}</h2><div class="inv-grid"><div class="inv-item">🪙 ${t('coins')}<div class="inv-val">${save.coins}</div></div><div class="inv-item">🪨 Stones<div class="inv-val">${save.stones || 0}</div></div><div class="inv-item">🪵 Wood<div class="inv-val">${save.wood || 0}</div></div><div class="inv-item">💎 ${t('gems')}<div class="inv-val">${save.gems}</div></div><div class="inv-item">🗝️ ${t('keys')}<div class="inv-val">${save.keys}</div></div><div class="inv-item">🗿 ${t('artifacts')}<div class="inv-val">${save.artifacts}</div></div></div><div class="modal-footer"><button class="btn" id="m-close">${t('close')}</button></div>`);
   document.getElementById('m-close').onclick = closeModal;
 }
 function openAchievements() {
@@ -901,7 +905,16 @@ function animate(now) {
     if (pState.hitCooldown > 0) pState.hitCooldown -= dt;
     if (attackMotion > 0) attackMotion = Math.max(0, attackMotion - dt);
     let wx = 0, wz = 0;
-    if (moveTarget) {
+    if (pState.autoTarget) {
+      const t = pState.autoTarget, ref = t.ref;
+      if (!ref || ref.broken || ref.felled || ref.hp <= 0) { pState.autoTarget = null; }
+      else {
+        const dx = ref.x - player.position.x, dz = ref.z - player.position.z, dist = Math.hypot(dx, dz) || 1;
+        if (dist <= 2.8) { moveTarget = null; pState.autoActionCooldown = Math.max(0, (pState.autoActionCooldown || 0) - dt); if (pState.autoActionCooldown <= 0) { performTargetAction(t); pState.autoActionCooldown = 0.72; } }
+        else { wx = dx / dist; wz = dz / dist; moveTarget = null; }
+      }
+    }
+    if (!pState.autoTarget && moveTarget) {
       const dx = moveTarget.x - player.position.x, dz = moveTarget.z - player.position.z;
       const distance = Math.hypot(dx, dz);
       if (distance < 0.42) moveTarget = null;
@@ -949,7 +962,7 @@ function animate(now) {
         if (tree.fallProgress >= 1) tree.group.visible = false;
       }
     }
-    for (const o of [...trees.filter(tree => !tree.felled), ...obstacles]) {
+    for (const o of [...trees.filter(tree => !tree.felled), ...rocks.filter(rock => !rock.broken), ...obstacles]) {
       const dx = player.position.x - o.x, dz = player.position.z - o.z, d = Math.hypot(dx, dz), minD = o.r + 0.55;
       if (d < minD && d > 0.001) { player.position.x = o.x + (dx / d) * minD; player.position.z = o.z + (dz / d) * minD; }
     }
