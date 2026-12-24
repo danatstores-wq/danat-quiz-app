@@ -405,7 +405,7 @@ async function loadEnemyModel(enemy) {
     });
     const bounds = new THREE.Box3().setFromObject(model);
     const height = Math.max(0.01, bounds.max.y - bounds.min.y);
-    model.scale.setScalar((enemy.type === 'boar' ? 1.45 : 2.35) / height);
+    model.scale.setScalar((enemy.type === 'boar' ? 1.45 : 1.175) / height);
     const scaledBounds = new THREE.Box3().setFromObject(model);
     model.position.y -= scaledBounds.min.y;
     enemy.mesh.remove(enemy.placeholder); enemy.mesh.add(model); enemy.model = model;
@@ -463,7 +463,7 @@ async function loadKnightHero(token) {
     model.traverse(o => { if (o.isMesh) { o.castShadow=true; o.receiveShadow=true; } });
     const bounds = new THREE.Box3().setFromObject(model);
     const height = Math.max(0.01,bounds.max.y-bounds.min.y);
-    model.scale.setScalar(2.85/height);
+    model.scale.setScalar(1.425/height);
     const scaled = new THREE.Box3().setFromObject(model);
     model.position.y -= scaled.min.y;
     addKnightEquipment(model);
@@ -556,7 +556,7 @@ function applyCharacter(type) {
   } else {
     for (let i = 0; i < 3; i++) addHeroMesh(weapon, new THREE.TorusGeometry(0.13 + i * 0.055, 0.018, 6, 14), gold, [0, 1.78, 0]).rotation.x = Math.PI / 2;
   }
-  player.scale.setScalar(1.28);
+  player.scale.setScalar(0.64);
   attackMotion = 0;
   if (knight) loadKnightHero(token);
 }
@@ -638,7 +638,7 @@ function buildLevel(num) {
     const type = i % 2 === 0 ? 'orc' : 'boar';
     const enemyRoot = new THREE.Group();
     const placeholder = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 1.1), new THREE.MeshStandardMaterial({ color: type === 'boar' ? 0x8b5e34 : 0x64748b }));
-    placeholder.position.y = 0.8; placeholder.castShadow = true; enemyRoot.add(placeholder);
+    placeholder.position.y = type === 'orc' ? 0.4 : 0.8; if (type === 'orc') placeholder.scale.setScalar(0.5); placeholder.castShadow = true; enemyRoot.add(placeholder);
     enemyRoot.position.set(ex, 0, ez); worldGroup.add(enemyRoot);
     const enemy = { type, mesh: enemyRoot, placeholder, model: null, mixer: null, actions: null, activeAction: null, ox: ex, oz: ez, x: ex, z: ez, hp: type === 'boar' ? 4 : 3, speed: (type === 'boar' ? 3.25 : 2.6) + worldIdx * 0.4, phase: rand() * Math.PI * 2 };
     enemies.push(enemy); loadEnemyModel(enemy);
