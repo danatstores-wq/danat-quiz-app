@@ -467,9 +467,10 @@ let heroMixer = null, heroActions = {}, heroActiveAction = null, heroRightArm = 
 function setHeroMotion(name) {
   const next = heroActions[name] || heroActions.idle;
   if (!next || heroActiveAction === next) return;
-  next.reset().fadeIn(0.28).play();
-  next.timeScale = name === 'run' ? 1.12 : (name === 'walk' ? 0.88 : 1);
-  if (heroActiveAction) heroActiveAction.fadeOut(0.28);
+  next.reset().fadeIn(0.18).play();
+  // Keep animation cadence in sync with world movement; never use root-motion clips.
+  next.timeScale = 1;
+  if (heroActiveAction) heroActiveAction.fadeOut(0.18);
   heroActiveAction = next;
 }
 function addKnightEquipment(model) {
@@ -523,12 +524,15 @@ async function loadKnightHero(token) {
     model.position.y -= scaled.min.y;
     addKnightEquipment(model);
     player.clear(); player.add(model); player.scale.setScalar(1);
-    heroMixer = new THREE.AnimationMixer(model); heroMixer.timeScale = 0.7; heroActions={}; heroActiveAction=null;
+    heroMixer = new THREE.AnimationMixer(model); heroActions={}; heroActiveAction=null;
     for (const clip of gltf.animations || []) {
       const n=clip.name.toLowerCase();
-      if(n.includes('idle')) heroActions.idle=heroMixer.clipAction(clip);
-      else if(n.includes('walk')) heroActions.walk=heroMixer.clipAction(clip);
-      else if(n.includes('run') && !n.includes('root')) heroActions.run=heroMixer.clipAction(clip);
+      // Root-motion clips translate the mesh independently of the player controller.
+      // That makes the knight slide out of view and then snap back; use in-place clips only.
+      const isRootMotion = n.includes('root') || n.includes('rootmotion');
+      if(n.includes('idle') && !isRootMotion) heroActions.idle=heroMixer.clipAction(clip);
+      else if(n.includes('walk') && !isRootMotion) heroActions.walk=heroMixer.clipAction(clip);
+      else if(n.includes('run') && !isRootMotion) heroActions.run=heroMixer.clipAction(clip);
       else if(n === 'attack') { const action=heroMixer.clipAction(clip); action.setLoop(THREE.LoopOnce,1); action.clampWhenFinished=true; heroActions.attack=action; }
     }
     heroRightArm=model.getObjectByName('upperarm_R') || model.getObjectByName('UpperArm_R') || null;
@@ -818,6 +822,8 @@ window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'S
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
 let dragging = false, lastX = 0, touchMovePointerId = null, moveTarget = null;
+let touchStartX = 0, touchStartY = 0, touchSteeringEnabled = false;
+const touchSteer = { x: 0, z: 0 };
 const moveRaycaster = new THREE.Raycaster();
 const movePointer = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -850,25 +856,40 @@ canvas.addEventListener('pointerdown', e => {
   if (!playing || paused) return;
   const rect = canvas.getBoundingClientRect(); movePointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; movePointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1; moveRaycaster.setFromCamera(movePointer, camera);
   const hit = moveRaycaster.intersectObjects(worldGroup.children, true).find(h => { let o = h.object; while (o && o !== worldGroup) { if (o.userData && o.userData.actionTarget) return true; o = o.parent; } return false; });
-  if (hit) { let o = hit.object; while (o && o !== worldGroup && !(o.userData && o.userData.actionTarget)) o = o.parent; const actionTarget = o && o.userData.actionTarget; if (actionTarget && actionTarget.ref) { pState.autoTarget = actionTarget; pState.autoActionCooldown = 0; moveTarget = null; if (e.pointerType === 'touch' || e.pointerType === 'pen') { touchMovePointerId = e.pointerId; if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } return; } }
+  if (hit) { let o = hit.object; while (o && o !== worldGroup && !(o.userData && o.userData.actionTarget)) o = o.parent; const actionTarget = o && o.userData.actionTarget; if (actionTarget && actionTarget.ref) { pState.autoTarget = actionTarget; pState.autoActionCooldown = 0; moveTarget = null; if (e.pointerType === 'touch' || e.pointerType === 'pen') { touchMovePointerId = e.pointerId; touchSteeringEnabled = false; touchSteer.x = touchSteer.z = 0; if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } return; } }
   pState.autoTarget = null;
   if (e.pointerType === 'touch' || e.pointerType === 'pen') {
-    touchMovePointerId = e.pointerId;
+    touchMovePointerId = e.pointerId; touchStartX = e.clientX; touchStartY = e.clientY;
+    touchSteeringEnabled = true; touchSteer.x = touchSteer.z = 0;
     if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+    // A simple tap sets a fixed world destination. Dragging then steers relative to
+    // the original finger position, so the following camera cannot move the target.
     setTouchMoveTarget(e);
   } else { dragging = true; lastX = e.clientX; }
 });
+function endTouchMove(e) {
+  if (e.pointerId !== touchMovePointerId) return;
+  touchMovePointerId = null; touchSteer.x = touchSteer.z = 0; touchSteeringEnabled = false;
+}
 window.addEventListener('pointerup', e => {
-  if (e.pointerId === touchMovePointerId) touchMovePointerId = null;
+  endTouchMove(e);
   if (e.pointerType !== 'touch' && e.pointerType !== 'pen') dragging = false;
 });
 window.addEventListener('pointercancel', e => {
-  if (e.pointerId === touchMovePointerId) touchMovePointerId = null;
+  endTouchMove(e);
   dragging = false;
 });
 window.addEventListener('pointermove', e => {
-  if (e.pointerId === touchMovePointerId && playing && !paused) setTouchMoveTarget(e);
-  else if (dragging && playing && !paused && e.pointerType !== 'touch' && e.pointerType !== 'pen') {
+  if (e.pointerId === touchMovePointerId && playing && !paused && touchSteeringEnabled) {
+    const dx = e.clientX - touchStartX, dy = e.clientY - touchStartY;
+    const distance = Math.hypot(dx, dy), deadZone = 10;
+    if (distance > deadZone) {
+      const strength = Math.min(1, (distance - deadZone) / 48);
+      const ix = dx / distance * strength, iz = dy / distance * strength;
+      touchSteer.x = ix; touchSteer.z = iz;
+      moveTarget = null;
+    }
+  } else if (dragging && playing && !paused && e.pointerType !== 'touch' && e.pointerType !== 'pen') {
     pState.camYaw -= (e.clientX - lastX) * 0.006;
     lastX = e.clientX;
   }
@@ -1058,6 +1079,11 @@ function animate(now) {
       const sin = Math.sin(pState.camYaw), cos = Math.cos(pState.camYaw);
       wx += ix * cos + iz * sin;
       wz += -ix * sin + iz * cos;
+    }
+    if (Math.hypot(touchSteer.x, touchSteer.z) > 0.01) {
+      const sin = Math.sin(pState.camYaw), cos = Math.cos(pState.camYaw);
+      wx += touchSteer.x * cos - touchSteer.z * sin;
+      wz += -touchSteer.x * sin - touchSteer.z * cos;
     }
     const mag = Math.hypot(wx, wz), wantsRun = pState.sprint || keys['ShiftLeft'] || keys['ShiftRight'];
     const isRunning = wantsRun && stamina > 8;
