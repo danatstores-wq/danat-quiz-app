@@ -499,15 +499,31 @@ async function loadKnightHero(token) {
     const gltf = await heroLoader.loadAsync('./images/treasure-island/animatedKnightInPlateArmour.glb');
     if (token !== heroLoadToken) return;
     const model = gltf.scene;
-    model.traverse(o => { if (o.isMesh) { o.castShadow=true; o.receiveShadow=true; } });
+    model.traverse(o => {
+      if (o.isMesh) {
+        o.castShadow=true; o.receiveShadow=true;
+        const silverize = m => {
+          const mat = m.clone();
+          mat.color.set(0xc7ced8);
+          mat.map = null;
+          mat.metalness = 0.78;
+          mat.roughness = 0.3;
+          mat.emissive = new THREE.Color(0x101820);
+          mat.emissiveIntensity = 0.12;
+          mat.needsUpdate = true;
+          return mat;
+        };
+        o.material = Array.isArray(o.material) ? o.material.map(silverize) : silverize(o.material);
+      }
+    });
     const bounds = new THREE.Box3().setFromObject(model);
     const height = Math.max(0.01,bounds.max.y-bounds.min.y);
-    model.scale.setScalar(1.425/height);
+    model.scale.setScalar(0.7125/height);
     const scaled = new THREE.Box3().setFromObject(model);
     model.position.y -= scaled.min.y;
     addKnightEquipment(model);
     player.clear(); player.add(model); player.scale.setScalar(1);
-    heroMixer = new THREE.AnimationMixer(model); heroActions={}; heroActiveAction=null;
+    heroMixer = new THREE.AnimationMixer(model); heroMixer.timeScale = 0.7; heroActions={}; heroActiveAction=null;
     for (const clip of gltf.animations || []) {
       const n=clip.name.toLowerCase();
       if(n.includes('idle')) heroActions.idle=heroMixer.clipAction(clip);
@@ -1045,7 +1061,7 @@ function animate(now) {
     }
     const mag = Math.hypot(wx, wz), wantsRun = pState.sprint || keys['ShiftLeft'] || keys['ShiftRight'];
     const isRunning = wantsRun && stamina > 8;
-    const speed = isRunning ? 9.8 : 6.8;
+    const speed = isRunning ? 6.86 : 4.76; // 30% slower movement
     if (isRunning && mag > 0.05) stamina = Math.max(0, stamina - 18 * dt);
     else stamina = Math.min(maxStamina(), stamina + 15 * dt);
     if (performance.now() / 1000 - pState.lastDamageAt > 8) hp = Math.min(maxHp, hp + 3.5 * dt);
@@ -1062,7 +1078,7 @@ function animate(now) {
     const actualSpeed = Math.hypot(pState.moveVX, pState.moveVZ);
     player.position.x += pState.moveVX * dt; player.position.z += pState.moveVZ * dt;
     if (actualSpeed > 0.18) { const targetYaw = Math.atan2(pState.moveVX, pState.moveVZ); const yawDelta = Math.atan2(Math.sin(targetYaw - player.rotation.y), Math.cos(targetYaw - player.rotation.y)); player.rotation.y += yawDelta * Math.min(1, dt * 8); pState.yaw = player.rotation.y; }
-    pState.walkPhase += dt * (isRunning ? 11 : 7.2) * (actualSpeed > 0.18 ? 1 : 0);
+    pState.walkPhase += dt * (isRunning ? 7.7 : 5.04) * (actualSpeed > 0.18 ? 1 : 0);
     const swing = Math.sin(pState.walkPhase) * (isRunning ? 0.78 : 0.48);
     if (!heroModelLoaded) { armL.rotation.x = THREE.MathUtils.damp(armL.rotation.x, swing, 10, dt); armR.rotation.x = THREE.MathUtils.damp(armR.rotation.x, -swing, 10, dt); legL.rotation.x = THREE.MathUtils.damp(legL.rotation.x, -swing, 10, dt); legR.rotation.x = THREE.MathUtils.damp(legR.rotation.x, swing, 10, dt); }
     else if (heroMixer) { setHeroMotion(attackMotion > 0 ? 'attack' : (actualSpeed > 0.25 ? (isRunning ? 'run' : 'walk') : 'idle')); heroMixer.update(dt); }
