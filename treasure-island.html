@@ -496,7 +496,7 @@ function addKnightEquipment(model) {
 }
 async function loadKnightHero(token) {
   try {
-    const gltf = await heroLoader.loadAsync('/images/treasure-island/plate-armour-knight.glb');
+    const gltf = await heroLoader.loadAsync('/images/treasure-island/animatedKnightInPlateArmour.glb');
     if (token !== heroLoadToken || !player.parent) return;
     const model = gltf.scene;
     model.traverse(o => { if (o.isMesh) { o.castShadow=true; o.receiveShadow=true; } });
@@ -512,9 +512,10 @@ async function loadKnightHero(token) {
       const n=clip.name.toLowerCase();
       if(n.includes('idle')) heroActions.idle=heroMixer.clipAction(clip);
       else if(n.includes('walk')) heroActions.walk=heroMixer.clipAction(clip);
-      else if(n.includes('run')) heroActions.run=heroMixer.clipAction(clip);
+      else if(n.includes('run') && !n.includes('root')) heroActions.run=heroMixer.clipAction(clip);
+      else if(n === 'attack') { const action=heroMixer.clipAction(clip); action.setLoop(THREE.LoopOnce,1); action.clampWhenFinished=true; heroActions.attack=action; }
     }
-    heroRightArm=model.getObjectByName('UpperArm_R') || null;
+    heroRightArm=model.getObjectByName('upperarm_R') || model.getObjectByName('UpperArm_R') || null;
     heroModelLoaded=true; setHeroMotion('idle');
   } catch(error) { console.error('Knight model failed to load; keeping fallback hero.',error); }
 }
@@ -1064,14 +1065,12 @@ function animate(now) {
     pState.walkPhase += dt * (isRunning ? 11 : 7.2) * (actualSpeed > 0.18 ? 1 : 0);
     const swing = Math.sin(pState.walkPhase) * (isRunning ? 0.78 : 0.48);
     if (!heroModelLoaded) { armL.rotation.x = THREE.MathUtils.damp(armL.rotation.x, swing, 10, dt); armR.rotation.x = THREE.MathUtils.damp(armR.rotation.x, -swing, 10, dt); legL.rotation.x = THREE.MathUtils.damp(legL.rotation.x, -swing, 10, dt); legR.rotation.x = THREE.MathUtils.damp(legR.rotation.x, swing, 10, dt); }
-    else if (heroMixer) { setHeroMotion(actualSpeed > 0.25 ? (isRunning ? 'run' : 'walk') : 'idle'); heroMixer.update(dt); }
+    else if (heroMixer) { setHeroMotion(attackMotion > 0 ? 'attack' : (actualSpeed > 0.25 ? (isRunning ? 'run' : 'walk') : 'idle')); heroMixer.update(dt); }
     if (attackMotion > 0) {
       const progress = 1 - attackMotion / 0.42;
       const swingAngle = Math.sin(progress * Math.PI) * 1.95;
-      if (!heroModelLoaded) armR.rotation.x -= swingAngle * 0.55;
-      if (activeWeapon) activeWeapon.rotation.x = swingAngle;
-      if (heroModelLoaded && heroRightArm) heroRightArm.rotation.x -= swingAngle * 0.55;
-    } else if (activeWeapon) { activeWeapon.rotation.x *= 0.72; if (Math.abs(activeWeapon.rotation.x) < 0.015) activeWeapon.rotation.x = 0; }
+      if (!heroModelLoaded) { armR.rotation.x -= swingAngle * 0.55; if (activeWeapon) activeWeapon.rotation.x = swingAngle; }
+    } else if (!heroModelLoaded && activeWeapon) { activeWeapon.rotation.x *= 0.72; if (Math.abs(activeWeapon.rotation.x) < 0.015) activeWeapon.rotation.x = 0; }
 
     const rDist = Math.hypot(player.position.x, player.position.z);
     if (!bridgeBuilt) { if(rDist>34){player.position.x=(player.position.x/rDist)*34;player.position.z=(player.position.z/rDist)*34;} }
