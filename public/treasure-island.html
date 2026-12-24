@@ -476,12 +476,13 @@ function setHeroMotion(name) {
 function addKnightEquipment(model) {
   const bones = [];
   model.traverse(o => { if (o.isBone) bones.push(o); });
-  const rightHand = model.getObjectByName('Hand_R') || model.getObjectByName('hand_r') ||
-    bones.find(b => /right.*(hand|wrist)|(hand|wrist).*right/i.test(b.name));
-  const leftHand = model.getObjectByName('Hand_L') || model.getObjectByName('hand_l') ||
-    bones.find(b => /left.*(hand|wrist)|(hand|wrist).*left/i.test(b.name));
-  // Always create the sword. Some GLB exports have unnamed or differently named
-  // hand bones, so the old exact-name lookup silently omitted the weapon.
+  // This GLB names its wrist bones exactly "hand_R" and "hand_L" (case-sensitive).
+  // Resolve those first so equipment is parented to the animated skeleton, not model space.
+  const rightHand = model.getObjectByName('hand_R') || model.getObjectByName('Hand_R') ||
+    model.getObjectByName('hand_r') || bones.find(b => /hand[_ .-]?r(?:ight)?$/i.test(b.name));
+  const leftHand = model.getObjectByName('hand_L') || model.getObjectByName('Hand_L') ||
+    model.getObjectByName('hand_l') || bones.find(b => /hand[_ .-]?l(?:eft)?$/i.test(b.name));
+  // Parent the sword directly to the animated right-hand bone so it follows every walk/run pose.
   const sword = new THREE.Group();
   const silver = makeMat(0xcbd5e1, 0.85, 0.2), gold = makeMat(0xd6a637, 0.75, 0.25), leather = makeMat(0x59351f, 0.05, 0.85);
   addHeroMesh(sword, new THREE.BoxGeometry(0.075, 0.82, 0.045), silver, [0, 0.48, 0]);
@@ -491,9 +492,8 @@ function addKnightEquipment(model) {
   if (rightHand) {
     sword.position.set(0, -0.08, 0.02); sword.rotation.z = -0.18; rightHand.add(sword);
   } else {
-    // Fallback in the knight's right-hand area in model-local coordinates.
-    sword.position.set(0.29, 0.36, 0.12); sword.rotation.set(0.12, 0, -0.32); model.add(sword);
-    console.warn('Knight GLB has no recognizable right-hand bone; using visible hand-position fallback.');
+    console.error('Knight GLB right-hand bone "hand_R" was not found; sword attachment skipped rather than floating beside the hero.');
+    return;
   }
   activeWeapon = sword;
   if (leftHand) {
@@ -1098,7 +1098,7 @@ function animate(now) {
     }
     const mag = Math.hypot(wx, wz), wantsRun = pState.sprint || keys['ShiftLeft'] || keys['ShiftRight'];
     const isRunning = wantsRun && stamina > 8;
-    const speed = isRunning ? 6.86 : 4.76; // 30% slower movement
+    const speed = isRunning ? 8.4 : 6.0; // Faster, responsive movement while keeping sprint clearly quicker
     if (isRunning && mag > 0.05) stamina = Math.max(0, stamina - 18 * dt);
     else stamina = Math.min(maxStamina(), stamina + 15 * dt);
     if (performance.now() / 1000 - pState.lastDamageAt > 8) hp = Math.min(maxHp, hp + 3.5 * dt);
