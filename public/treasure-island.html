@@ -100,6 +100,7 @@
         <span>💎 <span id="hud-gems">0</span></span>
         <span>🗿 <span id="hud-artifacts">0/3</span></span>
         <span>🪵 <span id="hud-wood">0</span></span>
+        <span>🪨 <span id="hud-stones">0</span></span>
       </div>
       <div class="hp-bar"><div class="hp-fill" id="hp-fill"></div></div>
     </div>
@@ -117,7 +118,6 @@
   <div class="action-pad">
     <button class="pad-btn" id="btn-sprint">RUN</button>
     <button class="pad-btn pad-jump" id="btn-jump">JUMP</button>
-    <button class="pad-btn" id="btn-action" style="grid-column: 1 / span 2; width: 100%; border-radius: 18px;">ACTION</button>
   </div>
 </div>
 
@@ -230,7 +230,7 @@ const NPCS_LINES = [
 
 const SAVE_KEY = 'treasure_island_lost_kingdom_v1';
 const defaultState = {
-  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, choppedTrees: [], achievements: [],
+  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, stones: 0, choppedTrees: [], achievements: [],
   selectedCharacter: null,
   settings: { lang: 'en', graphics: 'medium', musicVol: 0.4, sfxVol: 0.7 }
 };
@@ -376,7 +376,7 @@ let worldGroup = new THREE.Group();
 scene.add(worldGroup);
 
 let playing = false, paused = false, levelNum = 1, hp = 100, levelArtifacts = 0, levelArtifactsTotal = 3, altarSolved = false;
-let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], obstacles = [], portal = null, waterMesh = null;
+let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], rocks = [], obstacles = [], portal = null, waterMesh = null;
 const enemyLoader = new GLTFLoader();
 const enemyAssetCache = new Map();
 function getEnemyAsset(type) {
@@ -577,7 +577,7 @@ function buildLevel(num) {
   worldGroup = new THREE.Group();
   scene.add(worldGroup);
 
-  collectibles = []; enemies = []; npcs = []; altars = []; trees = []; obstacles = [];
+  collectibles = []; enemies = []; npcs = []; altars = []; trees = []; rocks = []; obstacles = [];
   portal = null; waterMesh = null;
   levelArtifacts = 0;
   levelArtifactsTotal = 2 + Math.min(4, Math.floor((levelNum - 1) / 10));
@@ -602,12 +602,25 @@ function buildLevel(num) {
     const leaves = new THREE.Mesh(new THREE.SphereGeometry(1.75 + rand() * 0.35, 14, 12), new THREE.MeshStandardMaterial({ color: wCfg.tree, roughness: 0.86 }));
     leaves.position.y = 4.15; leaves.scale.set(1.05, 1.15, 1.0); leaves.castShadow = true; g.add(leaves);
     const crown = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 10), new THREE.MeshStandardMaterial({ color: wCfg.tree, roughness: 0.9 })); crown.position.set(0.65, 4.65, 0.15); crown.castShadow = true; g.add(crown);
+    g.userData.actionTarget = { kind: 'tree', ref: null };
     g.position.set(tx, 0, tz); worldGroup.add(g);
     const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.72, 12), new THREE.MeshStandardMaterial({ color: 0x8b5a32 })); stump.position.set(tx, 0.36, tz); stump.visible = false; stump.castShadow = true; worldGroup.add(stump);
     const treeKey = `${levelNum}:${Math.round(tx)}:${Math.round(tz)}`;
     const alreadyChopped = (save.choppedTrees || []).includes(treeKey);
     g.visible = !alreadyChopped; stump.visible = alreadyChopped;
-    trees.push({ group: g, stump, x: tx, z: tz, r: alreadyChopped ? 0 : 0.9, hits: alreadyChopped ? 3 : 0, felled: alreadyChopped, phase: rand() * Math.PI * 2 });
+    const treeRef = { group: g, stump, x: tx, z: tz, r: alreadyChopped ? 0 : 0.9, hits: alreadyChopped ? 3 : 0, felled: alreadyChopped, phase: rand() * Math.PI * 2 };
+    g.userData.actionTarget.ref = treeRef; trees.push(treeRef);
+  }
+
+  for (let i = 0; i < 10; i++) {
+    const a = rand() * Math.PI * 2, d = 7 + rand() * 23, rx = Math.cos(a) * d, rz = Math.sin(a) * d;
+    const rock = new THREE.Group();
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x777d83, roughness: 0.94 });
+    const rockMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.72 + rand() * 0.38, 0), rockMat);
+    rockMesh.scale.set(1.15, 0.82, 0.95); rockMesh.position.y = 0.58; rockMesh.rotation.set(rand() * 0.3, rand() * Math.PI, rand() * 0.2); rockMesh.castShadow = true; rockMesh.receiveShadow = true; rock.add(rockMesh);
+    rock.position.set(rx, 0, rz); rock.userData.actionTarget = { kind: 'rock', ref: null }; worldGroup.add(rock);
+    const rockRef = { group: rock, mesh: rockMesh, x: rx, z: rz, hits: 0, broken: false, r: 0.8 };
+    rock.userData.actionTarget.ref = rockRef; rocks.push(rockRef);
   }
 
   for (let i = 0; i < 6; i++) {
@@ -639,9 +652,9 @@ function buildLevel(num) {
     const enemyRoot = new THREE.Group();
     const placeholder = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 1.1), new THREE.MeshStandardMaterial({ color: type === 'boar' ? 0x8b5e34 : 0x64748b }));
     placeholder.position.y = type === 'orc' ? 0.4 : 0.8; if (type === 'orc') placeholder.scale.setScalar(0.5); placeholder.castShadow = true; enemyRoot.add(placeholder);
-    enemyRoot.position.set(ex, 0, ez); worldGroup.add(enemyRoot);
+    enemyRoot.position.set(ex, 0, ez); enemyRoot.userData.actionTarget = { kind: 'enemy', ref: null }; worldGroup.add(enemyRoot);
     const enemy = { type, mesh: enemyRoot, placeholder, model: null, mixer: null, actions: null, activeAction: null, ox: ex, oz: ez, x: ex, z: ez, hp: type === 'boar' ? 4 : 3, speed: (type === 'boar' ? 3.25 : 2.6) + worldIdx * 0.4, phase: rand() * Math.PI * 2 };
-    enemies.push(enemy); loadEnemyModel(enemy);
+    enemyRoot.userData.actionTarget.ref = enemy; enemies.push(enemy); loadEnemyModel(enemy);
   }
 
   const portalGroup = new THREE.Group();
@@ -693,6 +706,7 @@ function updateHUD() {
   document.getElementById('hud-gems').textContent = save.gems;
   document.getElementById('hud-artifacts').textContent = `${levelArtifacts}/${levelArtifactsTotal}`;
   document.getElementById('hud-wood').textContent = save.wood || 0;
+  document.getElementById('hud-stones').textContent = save.stones || 0;
   document.getElementById('hp-fill').style.width = `${Math.max(0, hp)}%`;
 }
 
@@ -743,12 +757,24 @@ window.addEventListener('pointermove', e => {
   }
 });
 document.getElementById('btn-jump').addEventListener('pointerdown', tryJump);
-document.getElementById('btn-action').addEventListener('pointerdown', tryInteract);
 const sprintBtn = document.getElementById('btn-sprint');
-sprintBtn.addEventListener('pointerdown', () => { pState.sprint = true; sprintBtn.classList.add('active'); });
-window.addEventListener('pointerup', () => { pState.sprint = false; sprintBtn.classList.remove('active'); });
+sprintBtn.addEventListener('pointerdown', e => { e.preventDefault(); pState.sprint = !pState.sprint; sprintBtn.classList.toggle('active', pState.sprint); });
 
 function tryJump() { if (playing && !paused && pState.onGround) { pState.velY = 9.8; pState.onGround = false; audio.jump(); } }
+function performTargetAction(target) {
+  if (!target || !target.ref || attackMotion > 0.08) return;
+  const ref = target.ref; attackMotion = 0.42;
+  if (target.kind === 'tree') {
+    ref.hits++; ref.group.rotation.z = -0.045 * ref.hits;
+    if (ref.hits >= 3) { ref.felled = true; ref.fallProgress = 0; ref.r = 0; ref.stump.visible = true; save.wood = (save.wood || 0) + 3; save.choppedTrees = [...new Set([...(save.choppedTrees || []), `${levelNum}:${Math.round(ref.x)}:${Math.round(ref.z)}`])]; persistSave(); updateHUD(); showToast('Tree chopped! +3 wood'); audio.coin(); } else { showToast(`Chopping tree: ${ref.hits}/3`); audio.hit(); }
+  } else if (target.kind === 'rock') {
+    ref.hits++; ref.mesh.scale.multiplyScalar(0.88); ref.mesh.rotation.z += 0.16;
+    if (ref.hits >= 3) { ref.broken = true; ref.group.visible = false; save.stones = (save.stones || 0) + 2; persistSave(); updateHUD(); showToast('Stone deposit broken! +2 stones'); audio.coin(); } else { showToast(`Breaking stone: ${ref.hits}/3`); audio.hit(); }
+  } else if (target.kind === 'enemy') {
+    ref.hp -= 1; if (ref.actions && ref.actions.hurt) setEnemyAction(ref, 'hurt');
+    if (ref.hp <= 0) { ref.mesh.visible = false; save.coins += 5; persistSave(); updateHUD(); showToast('Enemy defeated! +5 coins'); } else { showToast('Hit!'); } audio.hit();
+  }
+}
 function tryInteract() {
   if (!playing || paused) return;
   if (tryCombatAction()) return;
