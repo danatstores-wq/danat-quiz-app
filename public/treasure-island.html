@@ -871,10 +871,10 @@ canvas.addEventListener('pointerdown', e => {
   pState.autoTarget = null;
   if (e.pointerType === 'touch' || e.pointerType === 'pen') {
     touchMovePointerId = e.pointerId; touchStartX = e.clientX; touchStartY = e.clientY;
-    touchSteeringEnabled = true; touchSteer.x = touchSteer.z = 0;
+    // Touch input uses a world destination that follows the finger. A tap leaves
+    // that destination active after release; dragging continuously updates it.
+    touchSteeringEnabled = false; touchSteer.x = touchSteer.z = 0;
     if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
-    // A simple tap sets a fixed world destination. Dragging then steers relative to
-    // the original finger position, so the following camera cannot move the target.
     setTouchMoveTarget(e);
   } else { dragging = true; lastX = e.clientX; }
 });
@@ -891,15 +891,10 @@ window.addEventListener('pointercancel', e => {
   dragging = false;
 });
 window.addEventListener('pointermove', e => {
-  if (e.pointerId === touchMovePointerId && playing && !paused && touchSteeringEnabled) {
-    const dx = e.clientX - touchStartX, dy = e.clientY - touchStartY;
-    const distance = Math.hypot(dx, dy), deadZone = 10;
-    if (distance > deadZone) {
-      const strength = Math.min(1, (distance - deadZone) / 48);
-      const ix = dx / distance * strength, iz = dy / distance * strength;
-      touchSteer.x = ix; touchSteer.z = iz;
-      moveTarget = null;
-    }
+  if (e.pointerId === touchMovePointerId && playing && !paused && (e.pointerType === 'touch' || e.pointerType === 'pen')) {
+    // Keep moving toward the latest finger position instead of switching to a
+    // temporary steering vector that gets cleared on pointer release.
+    setTouchMoveTarget(e);
   } else if (dragging && playing && !paused && e.pointerType !== 'touch' && e.pointerType !== 'pen') {
     pState.camYaw -= (e.clientX - lastX) * 0.006;
     lastX = e.clientX;
