@@ -169,6 +169,8 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
     let dx = targetX - originX;
     let dy = targetY - originY;
     if (dy > -8) dy = -8;
+    // Drive the cannon artwork from the exact clamped vector used by the shot.
+    setAimAngle(Math.atan2(dx, -dy));
     const length = Math.hypot(dx, dy) || 1;
     let vx = dx / length * 0.12;
     let vy = dy / length * 0.12;
@@ -280,9 +282,11 @@ export default function BubbleShooter({ onBack, onAdComplete, language = 'Englis
     if (!rect) return;
     const originX = rect.width / 2;
     const originY = rect.height - 10;
-    const targetX = event.clientX - rect.left;
-    const targetY = event.clientY - rect.top;
-    const angle = Math.atan2(targetX - originX, originY - targetY);
+    const targetX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
+    const targetY = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
+    const dx = targetX - originX;
+    const dy = Math.min(-8, targetY - originY);
+    const angle = Math.atan2(dx, -dy);
     setAimAngle(Math.max(-1.05, Math.min(1.05, angle)));
   };
 
