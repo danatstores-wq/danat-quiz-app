@@ -110,6 +110,7 @@
     </div>
     <div class="hud-actions">
       <button class="icon-btn" id="btn-hud-inv" title="Inventory">🎒</button>
+      <button class="icon-btn" id="btn-hud-kingdom" title="Build kingdom">🏰</button>
       <button class="icon-btn" id="btn-hud-pause" title="Pause">⏸️</button>
     </div>
   </div>
@@ -234,7 +235,7 @@ const NPCS_LINES = [
 
 const SAVE_KEY = 'treasure_island_lost_kingdom_v1';
 const defaultState = {
-  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, stones: 0, shieldLevel: 0, choppedTrees: [], bridgeLevels: [], achievements: [],
+  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, stones: 0, shieldLevel: 0, choppedTrees: [], bridgeLevels: [], achievements: [], kingdomByLevel: {}, fightersByLevel: {},
   selectedCharacter: null,
   settings: { lang: 'en', graphics: 'medium', musicVol: 0.4, sfxVol: 0.7 }
 };
@@ -382,6 +383,7 @@ scene.add(worldGroup);
 let playing = false, paused = false, levelNum = 1, hp = 150, maxHp = 150, stamina = 100, levelArtifacts = 0, levelArtifactsTotal = 3, altarSolved = false;
 const maxStamina = () => 100 + Math.min(3, Math.max(0, Number(save.shieldLevel) || 0)) * 25;
 let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], rocks = [], obstacles = [], portal = null, waterMesh = null;
+let kingdomBuildings = [], kingdomFighters = [];
 let bridge = null, bridgeBuilt = false, bridgeBuildTimer = 0;
 const enemyLoader = new GLTFLoader();
 const enemyAssetCache = new Map();
@@ -654,6 +656,68 @@ function createNaturalTree(rand, leafColor) {
   for(let i=0;i<10;i++){const a=rand()*Math.PI*2,r=i===0?0:0.65+rand()*0.95,y=height*0.72+(rand()-0.25)*1.25,size=0.95+rand()*0.65,c=new THREE.Mesh(new THREE.IcosahedronGeometry(size,1),foliage[i%3]);c.position.set(Math.cos(a)*r,y,Math.sin(a)*r);c.scale.set(1.05+rand()*0.35,0.8+rand()*0.38,1+rand()*0.3);c.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.35);c.castShadow=true;c.receiveShadow=true;group.add(c);}
   return group;
 }
+
+function kingdomSaveList() {
+  if (!save.kingdomByLevel || typeof save.kingdomByLevel !== 'object') save.kingdomByLevel = {};
+  if (!save.fightersByLevel || typeof save.fightersByLevel !== 'object') save.fightersByLevel = {};
+  const key=String(levelNum); if(!Array.isArray(save.kingdomByLevel[key]))save.kingdomByLevel[key]=[];
+  return save.kingdomByLevel[key];
+}
+function createKingdomBuilding(type,x,z) {
+  const root=new THREE.Group(), stone=new THREE.MeshStandardMaterial({color:type==='house'?0xc9a77b:0x858b94,roughness:.9}), dark=new THREE.MeshStandardMaterial({color:0x4b5563}), wood=new THREE.MeshStandardMaterial({color:0x80512e}), roof=new THREE.MeshStandardMaterial({color:type==='house'?0x9f3d2d:0x374151});
+  const box=(w,h,d,mat,px,py,pz)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(px,py,pz);m.castShadow=true;m.receiveShadow=true;root.add(m);};
+  if(type==='house'){
+    box(5,3.2,4.5,stone,0,1.6,0);const r=new THREE.Mesh(new THREE.ConeGeometry(3.65,2.5,4),roof);r.position.y=4.35;r.rotation.y=Math.PI/4;r.castShadow=true;root.add(r);box(1.05,1.8,.18,wood,0,.9,2.28);
+  }else if(type==='castle'){
+    box(8,1.2,8,dark,0,.6,0);box(6.4,4.2,6.4,stone,0,3.1,0);
+    for(const p of [[-3.5,-3.5],[3.5,-3.5],[-3.5,3.5],[3.5,3.5]]){const t=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.15,6.5,8),stone);t.position.set(p[0],3.85,p[1]);t.castShadow=true;root.add(t);const c=new THREE.Mesh(new THREE.ConeGeometry(1.35,2.1,8),roof);c.position.set(p[0],8.1,p[1]);root.add(c);}
+    box(1.35,2.7,.2,wood,0,1.35,3.22);
+  }else{
+    box(6,2.8,5,stone,0,1.4,0);const r=new THREE.Mesh(new THREE.ConeGeometry(4.5,2.2,4),roof);r.position.y=3.9;r.rotation.y=Math.PI/4;root.add(r);for(let i=-1;i<=1;i++)box(.8,1.8,.12,wood,i*1.65,.9,2.55);
+  }
+  root.position.set(x,0,z);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});worldGroup.add(root);return root;
+}
+function createKingdomFighter(x,z,index){
+  const root=new THREE.Group(),armor=new THREE.MeshStandardMaterial({color:0x9ca3af,metalness:.55,roughness:.42}),dark=new THREE.MeshStandardMaterial({color:0x273449}),gold=new THREE.MeshStandardMaterial({color:0xd6a52b,metalness:.45});
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.9,4,8),armor);body.position.y=1.05;root.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),dark);head.position.y=1.85;root.add(head);
+  const shield=new THREE.Mesh(new THREE.BoxGeometry(.55,.75,.14),gold);shield.position.set(-.48,1.12,.05);root.add(shield);
+  const sword=new THREE.Mesh(new THREE.BoxGeometry(.12,.9,.12),new THREE.MeshStandardMaterial({color:0xe5e7eb,metalness:.8}));sword.position.set(.48,1.3,.08);sword.rotation.z=-.18;root.add(sword);
+  const angle=(index%8)*Math.PI/4,radius=2.8+(index%4)*.35;root.position.set(x+Math.cos(angle)*radius,0,z+Math.sin(angle)*radius);root.traverse(o=>{if(o.isMesh)o.castShadow=true;});worldGroup.add(root);
+  kingdomFighters.push({mesh:root,cooldown:.3*(index%3),ox:root.position.x,oz:root.position.z});
+}
+function restoreKingdomForLevel(){
+  const list=kingdomSaveList();for(const b of list){const mesh=createKingdomBuilding(b.type,b.x,b.z);kingdomBuildings.push({...b,mesh});}
+  const barracks=kingdomBuildings.find(b=>b.type==='barracks'),count=Number(save.fightersByLevel[String(levelNum)]||0);
+  if(barracks)for(let i=0;i<count;i++)createKingdomFighter(barracks.x,barracks.z,i);
+}
+function kingdomCost(type){return type==='house'?{wood:8,stones:4,coins:0,label:'House'}:type==='castle'?{wood:30,stones:25,coins:100,label:'Castle'}:{wood:15,stones:10,coins:50,label:'Barracks'};}
+function openKingdomMenu(){
+  if(!playing)return;paused=true;const list=kingdomSaveList(),hasBarracks=list.some(b=>b.type==='barracks');
+  const options=[['house','🏠 House','8 wood • 4 stone'],['castle','🏰 Castle','30 wood • 25 stone • 100 coins'],['barracks','⚔️ Barracks','15 wood • 10 stone • 50 coins']];
+  const html='<h2>Build Your Kingdom</h2><p class="hint-text">Choose a structure. It will be built near your hero and remain on this island when you return.</p><div class="inv-grid">'+options.map(o=>{const c=kingdomCost(o[0]),ok=(save.wood||0)>=c.wood&&(save.stones||0)>=c.stones&&(save.coins||0)>=c.coins;return '<div class="inv-item"><strong>'+o[1]+'</strong><p class="hint-text">'+o[2]+'</p><button class="btn" data-build="'+o[0]+'" '+(ok?'':'disabled style="opacity:.45"')+'>Build</button></div>';}).join('')+'</div><div class="row"><span>Houses: '+list.filter(b=>b.type==='house').length+'</span><span>Castle: '+(list.some(b=>b.type==='castle')?'Built':'Not built')+'</span></div><div class="row"><span>Fighters: '+Number(save.fightersByLevel[String(levelNum)]||0)+'</span><span>Barracks: '+(hasBarracks?'Built':'Not built')+'</span></div><div class="modal-footer"><button class="btn secondary" id="kingdom-close">Close</button><button class="btn" id="recruit-fighter" '+(hasBarracks&&(save.coins||0)>=15?'':'disabled style="opacity:.45"')+'>Recruit Swordsman • 15 coins</button></div>';
+  openModal(html);
+  modalContent.querySelectorAll('[data-build]').forEach(btn=>btn.onclick=()=>{const type=btn.dataset.build,c=kingdomCost(type);if((save.wood||0)<c.wood||(save.stones||0)<c.stones||(save.coins||0)<c.coins)return;buildKingdomStructure(type,c);});
+  document.getElementById('recruit-fighter').onclick=()=>{if(!hasBarracks||(save.coins||0)<15)return;save.coins-=15;save.fightersByLevel[String(levelNum)]=Number(save.fightersByLevel[String(levelNum)]||0)+1;persistSave();const b=kingdomBuildings.find(v=>v.type==='barracks');createKingdomFighter(b.x,b.z,save.fightersByLevel[String(levelNum)]-1);updateHUD();showToast('A swordsman joined your army!');openKingdomMenu();};
+  document.getElementById('kingdom-close').onclick=closeModal;
+}
+function buildKingdomStructure(type,cost){
+  const list=kingdomSaveList();if(type!=='house'&&list.some(b=>b.type===type)){showToast('Only one '+cost.label+' can be built on each island.');return;}
+  save.wood-=cost.wood;save.stones-=cost.stones;save.coins-=cost.coins;
+  const angle=player.rotation.y,x=THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*9,-25,25),z=THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*9,-25,25);
+  const record={type,x,z};list.push(record);const mesh=createKingdomBuilding(type,x,z);kingdomBuildings.push({...record,mesh});persistSave();updateHUD();audio.win();showToast(cost.label+' construction complete!');openKingdomMenu();
+}
+function updateKingdomFighters(dt){
+  for(const fighter of kingdomFighters){
+    fighter.cooldown=Math.max(0,fighter.cooldown-dt);
+    const target=enemies.filter(e=>e.hp>0).sort((a,b)=>Math.hypot(a.x-fighter.mesh.position.x,a.z-fighter.mesh.position.z)-Math.hypot(b.x-fighter.mesh.position.x,b.z-fighter.mesh.position.z))[0];
+    if(!target){fighter.mesh.position.x=THREE.MathUtils.damp(fighter.mesh.position.x,fighter.ox,1.8,dt);fighter.mesh.position.z=THREE.MathUtils.damp(fighter.mesh.position.z,fighter.oz,1.8,dt);continue;}
+    const dx=target.x-fighter.mesh.position.x,dz=target.z-fighter.mesh.position.z,dist=Math.hypot(dx,dz)||1;
+    if(dist>2.2){fighter.mesh.position.x+=(dx/dist)*3.2*dt;fighter.mesh.position.z+=(dz/dist)*3.2*dt;fighter.mesh.rotation.y=Math.atan2(dx,dz);}
+    else if(fighter.cooldown<=0){target.hp-=1;fighter.cooldown=1.1;fighter.mesh.rotation.y=Math.atan2(dx,dz);if(target.hp<=0){target.mesh.visible=false;save.coins=(save.coins||0)+5;persistSave();updateHUD();showToast('Your swordsman defeated a monster! +5 coins');}}
+  }
+}
+
 function openBridgeModal() {
   if(!playing||paused||!bridge)return;
   if(bridgeBuilt){showToast('The bridge is complete. Cross to the next island!');return;}
@@ -682,6 +746,7 @@ function buildLevel(num) {
   scene.add(worldGroup);
 
   collectibles = []; enemies = []; npcs = []; altars = []; trees = []; rocks = []; obstacles = [];
+  kingdomBuildings = []; kingdomFighters = [];
   portal = null; waterMesh = null; bridge = null; bridgeBuilt = false; bridgeBuildTimer = 0;
   levelArtifacts = 0;
   levelArtifactsTotal = 2 + Math.min(4, Math.floor((levelNum - 1) / 10));
@@ -778,6 +843,7 @@ function buildLevel(num) {
   portal = { group: portalGroup, inner, x: 0, z: -85 };
 
   player.position.set(0, 0, 12); pState.velY = 0; pState.onGround = true; pState.yaw = Math.PI; pState.camYaw = 0; pState.autoTarget = null; pState.autoActionCooldown = 0;
+  restoreKingdomForLevel();
   updateHUD();
   showToast(`${wCfg.name} — Level ${levelNum}`);
 }
@@ -819,6 +885,8 @@ function updateHUD() {
   document.getElementById('hud-artifacts').textContent = `${levelArtifacts}/${levelArtifactsTotal}`;
   document.getElementById('hud-wood').textContent = save.wood || 0;
   document.getElementById('hud-stones').textContent = save.stones || 0;
+  const kingdomButton = document.getElementById('btn-hud-kingdom');
+  if (kingdomButton) kingdomButton.textContent = '🏰 ' + (save.kingdomByLevel?.[String(levelNum)] || []).length + ' • ⚔️ ' + Number(save.fightersByLevel?.[String(levelNum)] || 0);
   const hpRatio = Math.max(0, Math.min(1, hp / maxHp));
   const staminaCap = maxStamina();
   const staminaRatio = Math.max(0, Math.min(1, stamina / staminaCap));
@@ -1049,6 +1117,7 @@ document.getElementById('btn-achievements').onclick = openAchievements;
 document.getElementById('btn-settings').onclick = openSettings;
 document.getElementById('btn-howto').onclick = openHowTo;
 document.getElementById('btn-hud-inv').onclick = openInventory;
+document.getElementById('btn-hud-kingdom').onclick = openKingdomMenu;
 document.getElementById('btn-hud-pause').onclick = togglePause;
 
 let lastTime = performance.now();
@@ -1172,6 +1241,8 @@ function animate(now) {
         if (hp <= 0) { paused = true; openModal(`<h2>${t('defeat')}</h2><div class="modal-footer"><button class="btn" id="d-ret">${t('retry')}</button><button class="btn secondary" id="d-menu">${t('menu')}</button></div>`); document.getElementById('d-ret').onclick = () => startGame(levelNum); document.getElementById('d-menu').onclick = returnToMenu; }
       }
     }
+
+    updateKingdomFighters(dt);
 
     if (portal) {
       const unlocked = (levelArtifacts >= levelArtifactsTotal) && altarSolved && bridgeBuilt;
