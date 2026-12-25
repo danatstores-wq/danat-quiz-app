@@ -1364,9 +1364,17 @@ function animate(now) {
     audio.stopMovement();
   }
 
-  const camDist = 9.6;
-  camera.position.lerp(new THREE.Vector3(player.position.x + Math.sin(pState.camYaw) * camDist, player.position.y + 5.5, player.position.z + Math.cos(pState.camYaw) * camDist), 0.14);
-  camera.lookAt(player.position.x, player.position.y + 2.05, player.position.z);
+  // Angled top-down strategy view: keep the hero centered while showing
+  // more of the island, buildings, fighters, and approaching enemies.
+  // Horizontal camera rotation remains controlled by the existing drag input.
+  const camOffset = 10.5;
+  const camHeight = 18;
+  camera.position.lerp(new THREE.Vector3(
+    player.position.x + Math.sin(pState.camYaw) * camOffset,
+    player.position.y + camHeight,
+    player.position.z + Math.cos(pState.camYaw) * camOffset
+  ), 0.12);
+  camera.lookAt(player.position.x, player.position.y + 0.8, player.position.z);
   renderer.render(scene, camera);
 }
 
