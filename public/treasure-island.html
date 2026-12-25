@@ -101,6 +101,11 @@
 .island-map-detail{border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:14px;background:rgba(8,18,35,.58)}
 .island-map-detail h3{margin:0 0 8px;color:#f5c542}
 .island-map-detail .threat{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.island-enemy-radar{width:min(100%,230px);aspect-ratio:1;border-radius:50%;margin:12px auto;background:radial-gradient(circle,#3f7652 0 42%,#28543f 43% 66%,#16415c 67%);border:5px solid #b7a16a;position:relative;overflow:hidden;box-shadow:inset 0 0 0 2px #ffffff30}
+.island-enemy-radar:after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#f5c542;transform:translate(-50%,-50%);box-shadow:0 0 0 5px #f5c54244}
+.enemy-radar-dot{position:absolute;width:13px;height:13px;border-radius:50%;transform:translate(-50%,-50%);border:2px solid white;z-index:2}
+.enemy-radar-dot.orc{background:#e45a4f}.enemy-radar-dot.boar{background:#d69a55}
+
 .island-map-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;opacity:.85;margin:8px 0}
 @media(max-width:620px){.island-map-wrap{grid-template-columns:1fr}.island-map-nodes{grid-template-columns:repeat(5,minmax(0,1fr))}.island-node{min-height:48px}}
 
@@ -759,11 +764,15 @@ function openIslandMap(selectedLevel=levelNum){
   openModal('<h2>World Map • 50 Islands</h2><p class="hint-text">Tap an island to inspect its monster patrols. Gold marks your current island; green marks completed islands.</p><div class="island-map-legend"><span>🟡 Current</span><span>🟢 Completed</span><span>⚔️ Enemy count</span></div><div class="island-map-wrap"><div>'+worldsHtml+'</div><aside class="island-map-detail" id="island-map-detail"></aside></div><div class="modal-footer"><button class="btn secondary" id="island-map-close">Close</button></div>');
   const renderDetail=()=>{
     const threat=islandThreatInfo(selected),live=selected===levelNum?enemies.filter(e=>e.hp>0):null;
-    const orcs=live?live.filter(e=>e.type==='orc').length:threat.orcs;
-    const boars=live?live.filter(e=>e.type==='boar').length:threat.boars;
+    const patrols=live?live.map(e=>({type:e.type,x:e.mesh.position.x,z:e.mesh.position.z})):Array.from({length:threat.count},(_,i)=>({type:i%2===0?'orc':'boar',x:Math.cos((i/threat.count)*Math.PI*2)*15,z:Math.sin((i/threat.count)*Math.PI*2)*15}));
+    const orcs=patrols.filter(e=>e.type==='orc').length,boars=patrols.filter(e=>e.type==='boar').length;
     const complete=(save.completedLevels||[]).includes(selected);
-    document.getElementById('island-map-detail').innerHTML='<h3>🏝️ Island '+selected+'</h3><p class="hint-text">'+WORLDS[threat.world].name+'</p><div class="threat"><span>👹 Orcs</span><strong>'+orcs+'</strong></div><div class="threat"><span>🐗 Wild boars</span><strong>'+boars+'</strong></div><div class="threat"><span>⚔️ Total enemies</span><strong>'+(orcs+boars)+'</strong></div><div class="threat"><span>🧭 Status</span><strong>'+(selected===levelNum?'You are here':complete?'Completed':'Unexplored')+'</strong></div><p class="hint-text">'+(live?'Live enemy count.':'Estimated patrol count for this island.')+'</p><button class="btn" id="travel-to-island">Travel to Island '+selected+'</button>';
+    const dots=patrols.map(e=>'<i class="enemy-radar-dot '+e.type+'" style="left:'+Math.max(8,Math.min(92,50+e.x*1.55))+'%;top:'+Math.max(8,Math.min(92,50+e.z*1.55))+'%" title="'+e.type+'"></i>').join('');
+    document.getElementById('island-map-detail').innerHTML='<h3>🏝️ Island '+selected+'</h3><p class="hint-text">'+WORLDS[threat.world].name+'</p><div class="island-enemy-radar">'+dots+'</div><div class="island-map-legend"><span>🔴 Orc</span><span>🟠 Boar</span><span>🟡 Hero position</span></div><div class="threat"><span>👹 Orcs</span><strong>'+orcs+'</strong></div><div class="threat"><span>🐗 Wild boars</span><strong>'+boars+'</strong></div><div class="threat"><span>⚔️ Total enemies</span><strong>'+patrols.length+'</strong></div><div class="threat"><span>🧭 Status</span><strong>'+(selected===levelNum?'You are here':complete?'Completed':'Unexplored')+'</strong></div><p class="hint-text">'+(live?'Live enemy positions on this island.':'Patrol positions preview for this island.')+'</p><button class="btn" id="travel-to-island">Travel to Island '+selected+'</button>';
     document.querySelectorAll('[data-island]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.island)===selected));
+    document.getElementById('travel-to-island').onclick=()=>{const target=selected;screenModal.classList.add('hidden');if(save.selectedCharacter)startGame(target);else showCharacterSelect(target);};
+  };
+  document.querySelectorAll('[data-island]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.island)===selected));
     document.getElementById('travel-to-island').onclick=()=>{const target=selected;screenModal.classList.add('hidden');if(save.selectedCharacter)startGame(target);else showCharacterSelect(target);};
   };
   document.querySelectorAll('[data-island]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.island);renderDetail();});
