@@ -73,6 +73,7 @@
   .overlay { position: fixed; inset: 0; background: radial-gradient(circle at center, rgba(16,32,52,0.84), rgba(6,10,18,0.96)); display: flex; align-items: center; justify-content: center; z-index: 40; padding: 16px; }
   .overlay.hidden { display: none; }
   .modal { background: var(--panel); border: 1px solid rgba(245,197,66,0.4); border-radius: 18px; padding: 22px; width: 100%; max-width: 680px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+  .modal:has(.archipelago-layout) { max-width: 1120px; }
   .modal h1 { margin: 0 0 6px; font-size: clamp(22px, 4vw, 34px); color: var(--gold); text-align: center; }
   .modal h2 { margin: 0 0 12px; font-size: 20px; color: var(--gold); }
   .subtitle { text-align: center; color: var(--muted); margin-bottom: 18px; font-size: 14px; }
@@ -109,27 +110,27 @@
   .hero-selected { position:absolute; top:10px; right:10px; padding:5px 8px; border-radius:99px; background:rgba(34,197,94,.2); color:#86efac; font-size:11px; font-weight:800; }
   @media(max-width:520px) { .hero-select-grid { grid-template-columns:1fr; } .hero-card { min-height:220px; } .hero-art { height:105px; font-size:66px; } }
 
-.island-map-wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(220px,.8fr);gap:12px;align-items:start}
-.island-map-world{border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px;margin:8px 0;background:rgba(8,18,35,.42)}
-.island-map-world h3{font-size:13px;margin:0 0 8px;color:#f5c542}
-.island-map-nodes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
-.island-node{position:relative;min-height:54px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:linear-gradient(145deg,#1d6470,#16415c);color:#fff;font-weight:800;cursor:pointer;padding:4px}
-.island-node:before{content:"";position:absolute;inset:5px 9px 18px;border-radius:50%;background:radial-gradient(ellipse at 35% 30%,#8ebd79,#426b45 70%);opacity:.9}
-.island-node span,.island-node small{position:relative;z-index:1;display:block}
-.island-node small{font-size:10px}.island-node.current{outline:2px solid #f5c542;box-shadow:0 0 12px #f5c54266}
-.island-node.done{border-color:#38c78b;background:linear-gradient(145deg,#176344,#124c4a)}
-.island-node.selected{box-shadow:0 0 0 3px #38bdf8}
-.island-node .enemy-badge{position:absolute;right:3px;top:2px;font-size:10px;border-radius:10px;background:#8b2525;padding:1px 4px;z-index:2}
-.island-map-detail{border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:14px;background:rgba(8,18,35,.58)}
+.archipelago-layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:start}
+.archipelago-scroll{overflow-x:auto;border:1px solid rgba(125,211,252,.28);border-radius:16px;background:radial-gradient(ellipse at 50% 45%,#17617a 0%,#10445f 56%,#0b2c45 100%);padding:14px;box-shadow:inset 0 0 34px #061827}
+.archipelago-map{min-width:650px;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));grid-template-rows:repeat(5,76px);gap:5px 4px;position:relative;isolation:isolate}
+.archipelago-map:before{content:"";position:absolute;inset:5% 2%;z-index:-1;opacity:.32;background:repeating-linear-gradient(18deg,transparent 0 37px,#a5e5ed 38px 39px,transparent 40px 75px);mask-image:radial-gradient(ellipse,#000 25%,transparent 78%)}
+.island-node{position:relative;min-width:0;min-height:66px;border:1px solid #8bd1cf66;border-radius:46% 54% 48% 52% / 55% 44% 56% 45%;background:radial-gradient(ellipse at 38% 28%,#b4d68c 0 12%,#63945c 28%,#326747 68%,#1c514b 100%);color:#fff;font-weight:800;cursor:pointer;padding:5px 2px;box-shadow:0 5px 0 #082d3a,0 8px 12px #001a2b99;transform:rotate(var(--tilt,0deg));transition:transform .15s,filter .15s}
+.island-node:nth-child(3n){--tilt:5deg}.island-node:nth-child(4n){--tilt:-6deg}.island-node:active{transform:scale(.94)}
+.island-node span{display:block;font-size:20px;line-height:1.1;filter:drop-shadow(0 2px 2px #123)}
+.island-node small{display:block;font-size:10px;line-height:1.2;text-shadow:0 1px 3px #102}
+.island-node.current{outline:3px solid #f5c542;box-shadow:0 0 0 3px #f5c54255,0 5px 0 #082d3a,0 8px 12px #001a2b99}
+.island-node.done{border-color:#38c78b;background:radial-gradient(ellipse at 38% 28%,#d0e69a 0 12%,#6eaa69 28%,#247b58 70%,#165442 100%)}
+.island-node.selected{filter:brightness(1.3);outline:3px solid #38bdf8;z-index:2}
+.island-node .enemy-badge{position:absolute;right:-2px;top:-4px;font-size:9px;border-radius:10px;background:#8b2525;padding:1px 4px;z-index:2}
+.island-map-detail{border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:14px;background:rgba(8,18,35,.78)}
 .island-map-detail h3{margin:0 0 8px;color:#f5c542}
 .island-map-detail .threat{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.1)}
 .island-enemy-radar{width:min(100%,230px);aspect-ratio:1;border-radius:50%;margin:12px auto;background:radial-gradient(circle,#3f7652 0 42%,#28543f 43% 66%,#16415c 67%);border:5px solid #b7a16a;position:relative;overflow:hidden;box-shadow:inset 0 0 0 2px #ffffff30}
 .island-enemy-radar:after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#f5c542;transform:translate(-50%,-50%);box-shadow:0 0 0 5px #f5c54244}
 .enemy-radar-dot{position:absolute;width:13px;height:13px;border-radius:50%;transform:translate(-50%,-50%);border:2px solid white;z-index:2}
 .enemy-radar-dot.orc{background:#e45a4f}.enemy-radar-dot.boar{background:#d69a55}
-
-.island-map-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;opacity:.85;margin:8px 0}
-@media(max-width:620px){.island-map-wrap{grid-template-columns:1fr}.island-map-nodes{grid-template-columns:repeat(5,minmax(0,1fr))}.island-node{min-height:48px}}
+.island-map-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;opacity:.9;margin:8px 0}
+@media(max-width:760px){.archipelago-layout{grid-template-columns:1fr}.archipelago-map{grid-template-rows:repeat(5,68px)}.island-map-detail{margin-top:4px}}
 
 </style>
 </head>
@@ -709,7 +710,7 @@ function kingdomSaveList() {
   const key=String(levelNum); if(!Array.isArray(save.kingdomByLevel[key]))save.kingdomByLevel[key]=[];
   return save.kingdomByLevel[key];
 }
-function createKingdomBuilding(type,x,z) {
+function createKingdomBuilding(type,x,z,constructing=false) {
   const root=new THREE.Group(), stone=new THREE.MeshStandardMaterial({color:type==='house'?0xc9a77b:0x858b94,roughness:.9}), dark=new THREE.MeshStandardMaterial({color:0x4b5563}), wood=new THREE.MeshStandardMaterial({color:0x80512e}), roof=new THREE.MeshStandardMaterial({color:type==='house'?0x9f3d2d:0x374151});
   const box=(w,h,d,mat,px,py,pz)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(px,py,pz);m.castShadow=true;m.receiveShadow=true;root.add(m);};
   if(type==='house'){
@@ -721,7 +722,7 @@ function createKingdomBuilding(type,x,z) {
   }else{
     box(6,2.8,5,stone,0,1.4,0);const r=new THREE.Mesh(new THREE.ConeGeometry(4.5,2.2,4),roof);r.position.y=3.9;r.rotation.y=Math.PI/4;root.add(r);for(let i=-1;i<=1;i++)box(.8,1.8,.12,wood,i*1.65,.9,2.55);
   }
-  root.position.set(x,0,z);root.scale.setScalar(.04);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});worldGroup.add(root);kingdomBuildAnimations.push({mesh:root,elapsed:0,duration:.75});return root;
+  root.position.set(x,0,z);root.scale.setScalar(1);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});worldGroup.add(root);if(constructing){const parts=root.children.slice();parts.forEach((part,i)=>{part.visible=i===0;});kingdomBuildAnimations.push({mesh:root,parts,elapsed:0,duration:3.2});}return root;
 }
 function createKingdomFighter(x,z,index,role='knight'){
   const root=new THREE.Group(),armor=new THREE.MeshStandardMaterial({color:role==='archer'?0x426b45:0x9ca3af,metalness:.55,roughness:.42}),dark=new THREE.MeshStandardMaterial({color:0x273449}),gold=new THREE.MeshStandardMaterial({color:0xd6a52b,metalness:.45});
@@ -733,7 +734,7 @@ function createKingdomFighter(x,z,index,role='knight'){
   kingdomFighters.push({mesh:root,role,cooldown:.3*(index%3),ox:root.position.x,oz:root.position.z});
 }
 function restoreKingdomForLevel(){
-  const list=kingdomSaveList();for(const b of list){const mesh=createKingdomBuilding(b.type,b.x,b.z);kingdomBuildings.push({...b,mesh});}
+  const list=kingdomSaveList();for(const b of list){const mesh=createKingdomBuilding(b.type,b.x,b.z,false);kingdomBuildings.push({...b,mesh});}
   const barracks=kingdomBuildings.find(b=>b.type==='barracks'),count=Number(save.fightersByLevel[String(levelNum)]||0);
   const archers=Number(save.archersByLevel?.[String(levelNum)]||0);if(barracks){for(let i=0;i<Math.max(0,count-archers);i++)createKingdomFighter(barracks.x,barracks.z,i,'knight');for(let i=0;i<archers;i++)createKingdomFighter(barracks.x,barracks.z,count+i,'archer');}
 }
@@ -755,8 +756,8 @@ function openKingdomMenu(){
 function buildKingdomStructure(type,cost){
   const list=kingdomSaveList();if(type!=='house'&&list.some(b=>b.type===type)){showToast('Only one '+cost.label+' can be built on each island.');return;}
   save.wood-=cost.wood;save.stones-=cost.stones;save.coins-=cost.coins;
-  const angle=player.rotation.y,x=THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*9,-25,25),z=THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*9,-25,25);
-  const record={type,x,z};list.push(record);const mesh=createKingdomBuilding(type,x,z);kingdomBuildings.push({...record,mesh});persistSave();updateHUD();audio.win();showToast(cost.label+' construction complete!');openKingdomMenu();
+  const angle=player.rotation.y,x=THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*11,-37,37),z=THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*11,-37,37);
+  const record={type,x,z};list.push(record);const mesh=createKingdomBuilding(type,x,z,true);kingdomBuildings.push({...record,mesh});persistSave();updateHUD();audio.coin();closeModal();showToast(cost.label+' construction started! Watch it rise piece by piece.');
 }
 function updateKingdomFighters(dt){
   for(const fighter of kingdomFighters){
@@ -776,9 +777,10 @@ function updateKingdomFighters(dt){
 }
 function updateKingdomConstruction(dt){
   for(let i=kingdomBuildAnimations.length-1;i>=0;i--){
-    const a=kingdomBuildAnimations[i];a.elapsed+=dt;const p=Math.min(1,a.elapsed/a.duration),ease=1-Math.pow(1-p,3);
-    a.mesh.scale.setScalar(.04+.96*ease);
-    if(p>=1)kingdomBuildAnimations.splice(i,1);
+    const a=kingdomBuildAnimations[i];a.elapsed+=dt;const p=Math.min(1,a.elapsed/a.duration);
+    const visibleCount=Math.max(1,Math.ceil(p*a.parts.length));
+    a.parts.forEach((part,index)=>{part.visible=index<visibleCount;});
+    if(p>=1){a.parts.forEach(part=>{part.visible=true;});kingdomBuildAnimations.splice(i,1);showToast('Construction completed!');audio.win();}
   }
 }
 
@@ -791,24 +793,21 @@ function openIslandMap(selectedLevel=levelNum){
   if(!playing)return;
   paused=true;
   let selected=Math.max(1,Math.min(50,Number(selectedLevel)||1));
-  const worldsHtml=WORLDS.map((w,wi)=>{
-    const nodes=Array.from({length:10},(_,j)=>{
-      const lv=wi*10+j+1,threat=islandThreatInfo(lv),classes=['island-node'];
-      if(lv===levelNum)classes.push('current');
-      if((save.completedLevels||[]).includes(lv))classes.push('done');
-      if(lv===selected)classes.push('selected');
-      return '<button class="'+classes.join(' ')+'" data-island="'+lv+'"><span>🏝️</span><small>'+lv+'</small><b class="enemy-badge">⚔'+threat.count+'</b></button>';
-    }).join('');
-    return '<section class="island-map-world"><h3>'+w.name+'</h3><div class="island-map-nodes">'+nodes+'</div></section>';
+  const nodes=Array.from({length:50},(_,index)=>{
+    const lv=index+1,world=Math.floor(index/10),threat=islandThreatInfo(lv),classes=['island-node'];
+    if(lv===levelNum)classes.push('current');
+    if((save.completedLevels||[]).includes(lv))classes.push('done');
+    if(lv===selected)classes.push('selected');
+    return '<button type="button" class="'+classes.join(' ')+'" data-island="'+lv+'" data-world="'+world+'" aria-label="Island '+lv+', '+threat.count+' enemies"><span>🏝️</span><small>'+lv+'</small><b class="enemy-badge">⚔'+threat.count+'</b></button>';
   }).join('');
-  openModal('<h2>World Map • 50 Islands</h2><p class="hint-text">Tap an island to inspect its monster patrols. Gold marks your current island; green marks completed islands.</p><div class="island-map-legend"><span>🟡 Current</span><span>🟢 Completed</span><span>⚔️ Enemy count</span></div><div class="island-map-wrap"><div>'+worldsHtml+'</div><aside class="island-map-detail" id="island-map-detail"></aside></div><div class="modal-footer"><button class="btn secondary" id="island-map-close">Close</button></div>');
+  openModal('<h2>Grand Archipelago • All 50 Islands</h2><p class="hint-text">Explore the entire island chain in one view. Select any island to inspect its monster forces. Gold marks your current island; green marks conquered islands.</p><div class="island-map-legend"><span>🟡 Your island</span><span>🟢 Conquered</span><span>⚔️ Monster forces</span><span>Rows 1–5 represent the five regions</span></div><div class="archipelago-layout"><div class="archipelago-scroll"><div class="archipelago-map" aria-label="All 50 islands arranged across five regions">'+nodes+'</div></div><aside class="island-map-detail" id="island-map-detail" aria-live="polite"></aside></div><div class="modal-footer"><button class="btn secondary" id="island-map-close">Close</button></div>');
   const renderDetail=()=>{
     const threat=islandThreatInfo(selected),live=selected===levelNum?enemies.filter(e=>e.hp>0):null;
     const patrols=live?live.map(e=>({type:e.type,x:e.mesh.position.x,z:e.mesh.position.z})):Array.from({length:threat.count},(_,i)=>({type:i%2===0?'orc':'boar',x:Math.cos((i/threat.count)*Math.PI*2)*15,z:Math.sin((i/threat.count)*Math.PI*2)*15}));
     const orcs=patrols.filter(e=>e.type==='orc').length,boars=patrols.filter(e=>e.type==='boar').length;
     const complete=(save.completedLevels||[]).includes(selected);
     const dots=patrols.map(e=>'<i class="enemy-radar-dot '+e.type+'" style="left:'+Math.max(8,Math.min(92,50+e.x*1.55))+'%;top:'+Math.max(8,Math.min(92,50+e.z*1.55))+'%" title="'+e.type+'"></i>').join('');
-    document.getElementById('island-map-detail').innerHTML='<h3>🏝️ Island '+selected+'</h3><p class="hint-text">'+WORLDS[threat.world].name+'</p><div class="island-enemy-radar">'+dots+'</div><div class="island-map-legend"><span>🔴 Orc</span><span>🟠 Boar</span><span>🟡 Hero position</span></div><div class="threat"><span>👹 Orcs</span><strong>'+orcs+'</strong></div><div class="threat"><span>🐗 Wild boars</span><strong>'+boars+'</strong></div><div class="threat"><span>⚔️ Total enemies</span><strong>'+patrols.length+'</strong></div><div class="threat"><span>🧭 Status</span><strong>'+(selected===levelNum?'You are here':complete?'Completed':'Unexplored')+'</strong></div><p class="hint-text">'+(live?'Live enemy positions on this island.':'Patrol positions preview for this island.')+'</p><button class="btn" id="travel-to-island">Travel to Island '+selected+'</button>';
+    document.getElementById('island-map-detail').innerHTML='<h3>🏝️ Island '+selected+'</h3><p class="hint-text">'+WORLDS[threat.world].name+'</p><div class="island-enemy-radar">'+dots+'</div><div class="island-map-legend"><span>🔴 Orc</span><span>🟠 Boar</span><span>🟡 Hero position</span></div><div class="threat"><span>👹 Orcs</span><strong>'+orcs+'</strong></div><div class="threat"><span>🐗 Wild boars</span><strong>'+boars+'</strong></div><div class="threat"><span>⚔️ Total enemies</span><strong>'+patrols.length+'</strong></div><div class="threat"><span>🧭 Status</span><strong>'+(selected===levelNum?'You are here':complete?'Conquered':'Monster-held / unexplored')+'</strong></div><p class="hint-text">'+(live?'Live enemy positions on this island.':'Threat preview for this island.')+'</p><button class="btn" id="travel-to-island">Travel to Island '+selected+'</button>';
     document.querySelectorAll('[data-island]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.island)===selected));
     document.getElementById('travel-to-island').onclick=()=>{const target=selected;screenModal.classList.add('hidden');if(save.selectedCharacter)startGame(target);else showCharacterSelect(target);};
   };
@@ -855,16 +854,16 @@ function buildLevel(num) {
   scene.background = new THREE.Color(wCfg.sky);
   scene.fog = new THREE.FogExp2(wCfg.fog, 0.011);
 
-  const island = new THREE.Mesh(new THREE.CylinderGeometry(36, 44, 6, 36), new THREE.MeshStandardMaterial({ color: wCfg.ground, roughness: 0.92 }));
+  const island = new THREE.Mesh(new THREE.CylinderGeometry(48, 56, 6, 40), new THREE.MeshStandardMaterial({ color: wCfg.ground, roughness: 0.92 }));
   island.position.y = -3; island.receiveShadow = true; worldGroup.add(island);
 
   waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(240, 240, 24, 24), new THREE.MeshStandardMaterial({ color: wCfg.water, transparent: true, opacity: 0.82, roughness: 0.25 }));
   waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.y = -0.8; worldGroup.add(waterMesh);
-  const farIsland = new THREE.Mesh(new THREE.CylinderGeometry(23,28,6,32),new THREE.MeshStandardMaterial({color:wCfg.ground,roughness:0.94})); farIsland.position.set(0,-3,-85); farIsland.receiveShadow=true; worldGroup.add(farIsland);
-  const farRim = new THREE.Mesh(new THREE.TorusGeometry(22.2,0.55,8,48),new THREE.MeshStandardMaterial({color:wCfg.ground,roughness:0.95})); farRim.rotation.x=Math.PI/2;farRim.position.set(0,-0.08,-85);worldGroup.add(farRim);
+  const farIsland = new THREE.Mesh(new THREE.CylinderGeometry(30,36,6,36),new THREE.MeshStandardMaterial({color:wCfg.ground,roughness:0.94})); farIsland.position.set(0,-3,-85); farIsland.receiveShadow=true; worldGroup.add(farIsland);
+  const farRim = new THREE.Mesh(new THREE.TorusGeometry(29.2,0.65,8,56),new THREE.MeshStandardMaterial({color:wCfg.ground,roughness:0.95})); farRim.rotation.x=Math.PI/2;farRim.position.set(0,-0.08,-85);worldGroup.add(farRim);
 
   for (let i = 0; i < 22 + worldIdx * 4; i++) {
-    const angle = rand() * Math.PI * 2, dist = 12 + rand() * 21;
+    const angle = rand() * Math.PI * 2, dist = 16 + rand() * 29;
     const tx = Math.cos(angle) * dist, tz = Math.sin(angle) * dist;
     if (Math.abs(tx) < 5 && tz < -9) { i--; continue; }
     const g = createNaturalTree(rand, wCfg.tree);
@@ -881,7 +880,7 @@ function buildLevel(num) {
   }
 
   for (let i = 0; i < 10; i++) {
-    const a = rand() * Math.PI * 2, d = 7 + rand() * 23, rx = Math.cos(a) * d, rz = Math.sin(a) * d;
+    const a = rand() * Math.PI * 2, d = 10 + rand() * 33, rx = Math.cos(a) * d, rz = Math.sin(a) * d;
     const rock = new THREE.Group();
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x777d83, roughness: 0.94 });
     const rockMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.72 + rand() * 0.38, 0), rockMat);
@@ -899,8 +898,8 @@ function buildLevel(num) {
     worldGroup.add(pillar); obstacles.push({ x: px, z: pz, r: 1.25 });
   }
 
-  for (let i = 0; i < 8 + (levelNum % 5); i++) { const a = rand() * Math.PI * 2, r = 5 + rand() * 22; spawnCollectible('coin', Math.cos(a) * r, Math.sin(a) * r); }
-  for (let i = 0; i < 3; i++) { const a = rand() * Math.PI * 2, r = 8 + rand() * 20; spawnCollectible('gem', Math.cos(a) * r, Math.sin(a) * r); }
+  for (let i = 0; i < 8 + (levelNum % 5); i++) { const a = rand() * Math.PI * 2, r = 7 + rand() * 36; spawnCollectible('coin', Math.cos(a) * r, Math.sin(a) * r); }
+  for (let i = 0; i < 3; i++) { const a = rand() * Math.PI * 2, r = 10 + rand() * 33; spawnCollectible('gem', Math.cos(a) * r, Math.sin(a) * r); }
   for (let i = 0; i < levelArtifactsTotal; i++) { const a = (i / levelArtifactsTotal) * Math.PI * 2 + 0.3, r = 16 + rand() * 10; spawnCollectible('artifact', Math.cos(a) * r, Math.sin(a) * r); }
 
   const npc = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 1.2, 4, 8), new THREE.MeshStandardMaterial({ color: 0x10b981 }));
@@ -1015,14 +1014,14 @@ function setTouchMoveTarget(e) {
   if (moveRaycaster.ray.intersectPlane(groundPlane, groundHit)) {
     let tx = groundHit.x, tz = groundHit.z;
     if (!bridgeBuilt) {
-      const distance = Math.hypot(tx, tz), limit = 33.5;
+      const distance = Math.hypot(tx, tz), limit = 45.5;
       if (distance > limit) { const scale = limit / distance; tx *= scale; tz *= scale; }
     } else {
       const onBridgeDeck = tz <= -30 && tz >= -77;
-      const onFarIsland = Math.hypot(tx, tz + 85) <= 23;
+      const onFarIsland = Math.hypot(tx, tz + 85) <= 30;
       if (onBridgeDeck) tx = THREE.MathUtils.clamp(tx, -2.0, 2.0);
       else if (!onFarIsland) {
-        const distance = Math.hypot(tx, tz), limit = 33.5;
+        const distance = Math.hypot(tx, tz), limit = 45.5;
         if (distance > limit) { const scale = limit / distance; tx *= scale; tz *= scale; }
       }
     }
@@ -1291,11 +1290,11 @@ function animate(now) {
     } else if (!heroModelLoaded && activeWeapon) { activeWeapon.rotation.x *= 0.72; if (Math.abs(activeWeapon.rotation.x) < 0.015) activeWeapon.rotation.x = 0; }
 
     const rDist = Math.hypot(player.position.x, player.position.z);
-    if (!bridgeBuilt) { if(rDist>34){player.position.x=(player.position.x/rDist)*34;player.position.z=(player.position.z/rDist)*34;} }
+    if (!bridgeBuilt) { if(rDist>46){player.position.x=(player.position.x/rDist)*46;player.position.z=(player.position.z/rDist)*46;} }
     else {
       const onLane=player.position.z<=-30&&player.position.z>=-77&&Math.abs(player.position.x)<=3.15;
-      const onFar=Math.hypot(player.position.x,player.position.z+85)<=23;
-      if(rDist>34&&!onLane&&!onFar){const scale=34/rDist;player.position.x*=scale;player.position.z*=scale;}
+      const onFar=Math.hypot(player.position.x,player.position.z+85)<=30;
+      if(rDist>34&&!onLane&&!onFar){const scale=46/rDist;player.position.x*=scale;player.position.z*=scale;}
       if(player.position.z<-30&&player.position.z>-77&&Math.abs(player.position.x)>3.15)player.position.x=Math.sign(player.position.x)*3.15;
       if(player.position.z<-77&&!onFar)player.position.z=-77;
     }
@@ -1368,7 +1367,7 @@ function animate(now) {
   // more of the island, buildings, fighters, and approaching enemies.
   // Horizontal camera rotation remains controlled by the existing drag input.
   const camOffset = 10.5;
-  const camHeight = 18;
+  const camHeight = 24;
   camera.position.lerp(new THREE.Vector3(
     player.position.x + Math.sin(pState.camYaw) * camOffset,
     player.position.y + camHeight,
