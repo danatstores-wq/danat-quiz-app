@@ -772,7 +772,7 @@ function openKingdomMenu(){
 function buildKingdomStructure(type,cost){
   const list=kingdomSaveList();if(type!=='house'&&list.some(b=>b.type===type)){showToast('Only one '+cost.label+' can be built on each island.');return;}
   save.wood-=cost.wood;save.stones-=cost.stones;save.coins-=cost.coins;
-  const angle=player.rotation.y,x=THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*11,-37,37),z=THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*11,-37,37);
+  const angle=player.rotation.y,x=type==='harbor'?THREE.MathUtils.clamp(player.position.x,-24,24):THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*11,-37,37),z=type==='harbor'?29:THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*11,-37,37);
   const record={type,x,z};list.push(record);const mesh=createKingdomBuilding(type,x,z,true);kingdomBuildings.push({...record,mesh});persistSave();updateHUD();audio.coin();closeModal();showToast(cost.label+' construction started! Watch it rise piece by piece.');
 }
 function updateKingdomFighters(dt){
