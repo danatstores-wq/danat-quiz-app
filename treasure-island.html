@@ -790,9 +790,6 @@ function openIslandMap(selectedLevel=levelNum){
     document.querySelectorAll('[data-island]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.island)===selected));
     document.getElementById('travel-to-island').onclick=()=>{const target=selected;screenModal.classList.add('hidden');if(save.selectedCharacter)startGame(target);else showCharacterSelect(target);};
   };
-  document.querySelectorAll('[data-island]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.island)===selected));
-    document.getElementById('travel-to-island').onclick=()=>{const target=selected;screenModal.classList.add('hidden');if(save.selectedCharacter)startGame(target);else showCharacterSelect(target);};
-  };
   document.querySelectorAll('[data-island]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.island);renderDetail();});
   document.getElementById('island-map-close').onclick=closeModal;
   renderDetail();
