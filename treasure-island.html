@@ -259,7 +259,7 @@ const NPCS_LINES = [
 
 const SAVE_KEY = 'treasure_island_lost_kingdom_v1';
 const defaultState = {
-  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, stones: 0, shieldLevel: 0, choppedTrees: [], bridgeLevels: [], achievements: [], kingdomByLevel: {}, fightersByLevel: {},
+  currentLevel: 1, completedLevels: [], coins: 0, gems: 0, keys: 0, artifacts: 0, wood: 0, stones: 0, shieldLevel: 0, choppedTrees: [], bridgeLevels: [], achievements: [], kingdomByLevel: {}, fightersByLevel: {}, archersByLevel: {},
   selectedCharacter: null,
   settings: { lang: 'en', graphics: 'medium', musicVol: 0.4, sfxVol: 0.7 }
 };
@@ -407,7 +407,7 @@ scene.add(worldGroup);
 let playing = false, paused = false, levelNum = 1, hp = 150, maxHp = 150, stamina = 100, levelArtifacts = 0, levelArtifactsTotal = 3, altarSolved = false;
 const maxStamina = () => 100 + Math.min(3, Math.max(0, Number(save.shieldLevel) || 0)) * 25;
 let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], rocks = [], obstacles = [], portal = null, waterMesh = null;
-let kingdomBuildings = [], kingdomFighters = [];
+let kingdomBuildings = [], kingdomFighters = [], kingdomBuildAnimations = [];
 let bridge = null, bridgeBuilt = false, bridgeBuildTimer = 0;
 const enemyLoader = new GLTFLoader();
 const enemyAssetCache = new Map();
@@ -699,30 +699,35 @@ function createKingdomBuilding(type,x,z) {
   }else{
     box(6,2.8,5,stone,0,1.4,0);const r=new THREE.Mesh(new THREE.ConeGeometry(4.5,2.2,4),roof);r.position.y=3.9;r.rotation.y=Math.PI/4;root.add(r);for(let i=-1;i<=1;i++)box(.8,1.8,.12,wood,i*1.65,.9,2.55);
   }
-  root.position.set(x,0,z);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});worldGroup.add(root);return root;
+  root.position.set(x,0,z);root.scale.setScalar(.04);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});worldGroup.add(root);kingdomBuildAnimations.push({mesh:root,elapsed:0,duration:.75});return root;
 }
-function createKingdomFighter(x,z,index){
-  const root=new THREE.Group(),armor=new THREE.MeshStandardMaterial({color:0x9ca3af,metalness:.55,roughness:.42}),dark=new THREE.MeshStandardMaterial({color:0x273449}),gold=new THREE.MeshStandardMaterial({color:0xd6a52b,metalness:.45});
+function createKingdomFighter(x,z,index,role='knight'){
+  const root=new THREE.Group(),armor=new THREE.MeshStandardMaterial({color:role==='archer'?0x426b45:0x9ca3af,metalness:.55,roughness:.42}),dark=new THREE.MeshStandardMaterial({color:0x273449}),gold=new THREE.MeshStandardMaterial({color:0xd6a52b,metalness:.45});
   const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.9,4,8),armor);body.position.y=1.05;root.add(body);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),dark);head.position.y=1.85;root.add(head);
   const shield=new THREE.Mesh(new THREE.BoxGeometry(.55,.75,.14),gold);shield.position.set(-.48,1.12,.05);root.add(shield);
-  const sword=new THREE.Mesh(new THREE.BoxGeometry(.12,.9,.12),new THREE.MeshStandardMaterial({color:0xe5e7eb,metalness:.8}));sword.position.set(.48,1.3,.08);sword.rotation.z=-.18;root.add(sword);
+  if(role==='archer'){const bow=new THREE.Mesh(new THREE.TorusGeometry(.42,.055,6,14,Math.PI),gold);bow.position.set(.48,1.35,.05);bow.rotation.z=Math.PI/2;root.add(bow);const quiver=new THREE.Mesh(new THREE.CylinderGeometry(.12,.15,.72,8),dark);quiver.position.set(-.35,1.45,-.12);root.add(quiver);}else{const sword=new THREE.Mesh(new THREE.BoxGeometry(.12,.9,.12),new THREE.MeshStandardMaterial({color:0xe5e7eb,metalness:.8}));sword.position.set(.48,1.3,.08);sword.rotation.z=-.18;root.add(sword);}
   const angle=(index%8)*Math.PI/4,radius=2.8+(index%4)*.35;root.position.set(x+Math.cos(angle)*radius,0,z+Math.sin(angle)*radius);root.traverse(o=>{if(o.isMesh)o.castShadow=true;});worldGroup.add(root);
-  kingdomFighters.push({mesh:root,cooldown:.3*(index%3),ox:root.position.x,oz:root.position.z});
+  kingdomFighters.push({mesh:root,role,cooldown:.3*(index%3),ox:root.position.x,oz:root.position.z});
 }
 function restoreKingdomForLevel(){
   const list=kingdomSaveList();for(const b of list){const mesh=createKingdomBuilding(b.type,b.x,b.z);kingdomBuildings.push({...b,mesh});}
   const barracks=kingdomBuildings.find(b=>b.type==='barracks'),count=Number(save.fightersByLevel[String(levelNum)]||0);
-  if(barracks)for(let i=0;i<count;i++)createKingdomFighter(barracks.x,barracks.z,i);
+  const archers=Number(save.archersByLevel?.[String(levelNum)]||0);if(barracks){for(let i=0;i<Math.max(0,count-archers);i++)createKingdomFighter(barracks.x,barracks.z,i,'knight');for(let i=0;i<archers;i++)createKingdomFighter(barracks.x,barracks.z,count+i,'archer');}
 }
 function kingdomCost(type){return type==='house'?{wood:8,stones:4,coins:0,label:'House'}:type==='castle'?{wood:30,stones:25,coins:100,label:'Castle'}:{wood:15,stones:10,coins:50,label:'Barracks'};}
 function openKingdomMenu(){
-  if(!playing)return;paused=true;const list=kingdomSaveList(),hasBarracks=list.some(b=>b.type==='barracks');
+  if(!playing)return;paused=true;
+  const list=kingdomSaveList(),hasBarracks=list.some(b=>b.type==='barracks');
+  const knights=Math.max(0,Number(save.fightersByLevel[String(levelNum)]||0)-Number(save.archersByLevel?.[String(levelNum)]||0));
+  const archers=Number(save.archersByLevel?.[String(levelNum)]||0);
   const options=[['house','🏠 House','8 wood • 4 stone'],['castle','🏰 Castle','30 wood • 25 stone • 100 coins'],['barracks','⚔️ Barracks','15 wood • 10 stone • 50 coins']];
-  const html='<h2>Build Your Kingdom</h2><p class="hint-text">Choose a structure. It will be built near your hero and remain on this island when you return.</p><div class="inv-grid">'+options.map(o=>{const c=kingdomCost(o[0]),ok=(save.wood||0)>=c.wood&&(save.stones||0)>=c.stones&&(save.coins||0)>=c.coins;return '<div class="inv-item"><strong>'+o[1]+'</strong><p class="hint-text">'+o[2]+'</p><button class="btn" data-build="'+o[0]+'" '+(ok?'':'disabled style="opacity:.45"')+'>Build</button></div>';}).join('')+'</div><div class="row"><span>Houses: '+list.filter(b=>b.type==='house').length+'</span><span>Castle: '+(list.some(b=>b.type==='castle')?'Built':'Not built')+'</span></div><div class="row"><span>Fighters: '+Number(save.fightersByLevel[String(levelNum)]||0)+'</span><span>Barracks: '+(hasBarracks?'Built':'Not built')+'</span></div><div class="modal-footer"><button class="btn secondary" id="kingdom-close">Close</button><button class="btn" id="recruit-fighter" '+(hasBarracks&&(save.coins||0)>=15?'':'disabled style="opacity:.45"')+'>Recruit Swordsman • 15 coins</button></div>';
+  const html='<h2>Build Your Kingdom</h2><p class="hint-text">Construct homes and fortifications, then train an army to protect your island.</p><div class="inv-grid">'+options.map(o=>{const c=kingdomCost(o[0]),ok=(save.wood||0)>=c.wood&&(save.stones||0)>=c.stones&&(save.coins||0)>=c.coins;return '<div class="inv-item"><strong>'+o[1]+'</strong><p class="hint-text">'+o[2]+'</p><button class="btn" data-build="'+o[0]+'" '+(ok?'':'disabled style="opacity:.45"')+'>Build</button></div>';}).join('')+'</div><div class="row"><span>Houses: '+list.filter(b=>b.type==='house').length+'</span><span>Castle: '+(list.some(b=>b.type==='castle')?'Built':'Not built')+'</span></div><div class="row"><span>Knights: '+knights+'</span><span>Archers: '+archers+'</span><span>Barracks: '+(hasBarracks?'Built':'Not built')+'</span></div><div class="modal-footer"><button class="btn secondary" id="kingdom-close">Close</button><button class="btn" id="recruit-knight" '+(hasBarracks&&(save.coins||0)>=15?'':'disabled style="opacity:.45"')+'>Train Knight • 15 coins</button><button class="btn secondary" id="recruit-archer" '+(hasBarracks&&(save.coins||0)>=20?'':'disabled style="opacity:.45"')+'>Train Archer • 20 coins</button></div>';
   openModal(html);
   modalContent.querySelectorAll('[data-build]').forEach(btn=>btn.onclick=()=>{const type=btn.dataset.build,c=kingdomCost(type);if((save.wood||0)<c.wood||(save.stones||0)<c.stones||(save.coins||0)<c.coins)return;buildKingdomStructure(type,c);});
-  document.getElementById('recruit-fighter').onclick=()=>{if(!hasBarracks||(save.coins||0)<15)return;save.coins-=15;save.fightersByLevel[String(levelNum)]=Number(save.fightersByLevel[String(levelNum)]||0)+1;persistSave();const b=kingdomBuildings.find(v=>v.type==='barracks');createKingdomFighter(b.x,b.z,save.fightersByLevel[String(levelNum)]-1);updateHUD();showToast('A swordsman joined your army!');openKingdomMenu();};
+  const recruit=(role,cost)=>{if(!hasBarracks||(save.coins||0)<cost)return;save.coins-=cost;save.fightersByLevel[String(levelNum)]=Number(save.fightersByLevel[String(levelNum)]||0)+1;if(role==='archer'){if(!save.archersByLevel)save.archersByLevel={};save.archersByLevel[String(levelNum)]=Number(save.archersByLevel[String(levelNum)]||0)+1;}persistSave();const b=kingdomBuildings.find(v=>v.type==='barracks');createKingdomFighter(b.x,b.z,save.fightersByLevel[String(levelNum)]-1,role);updateHUD();showToast('A '+role+' joined your army!');openKingdomMenu();};
+  document.getElementById('recruit-knight').onclick=()=>recruit('knight',15);
+  document.getElementById('recruit-archer').onclick=()=>recruit('archer',20);
   document.getElementById('kingdom-close').onclick=closeModal;
 }
 function buildKingdomStructure(type,cost){
@@ -734,11 +739,24 @@ function buildKingdomStructure(type,cost){
 function updateKingdomFighters(dt){
   for(const fighter of kingdomFighters){
     fighter.cooldown=Math.max(0,fighter.cooldown-dt);
-    const target=enemies.filter(e=>e.hp>0).sort((a,b)=>Math.hypot(a.x-fighter.mesh.position.x,a.z-fighter.mesh.position.z)-Math.hypot(b.x-fighter.mesh.position.x,b.z-fighter.mesh.position.z))[0];
-    if(!target){fighter.mesh.position.x=THREE.MathUtils.damp(fighter.mesh.position.x,fighter.ox,1.8,dt);fighter.mesh.position.z=THREE.MathUtils.damp(fighter.mesh.position.z,fighter.oz,1.8,dt);continue;}
-    const dx=target.x-fighter.mesh.position.x,dz=target.z-fighter.mesh.position.z,dist=Math.hypot(dx,dz)||1;
-    if(dist>2.2){fighter.mesh.position.x+=(dx/dist)*3.2*dt;fighter.mesh.position.z+=(dz/dist)*3.2*dt;fighter.mesh.rotation.y=Math.atan2(dx,dz);}
-    else if(fighter.cooldown<=0){target.hp-=1;fighter.cooldown=1.1;fighter.mesh.rotation.y=Math.atan2(dx,dz);if(target.hp<=0){target.mesh.visible=false;save.coins=(save.coins||0)+5;persistSave();updateHUD();showToast('Your swordsman defeated a monster! +5 coins');}}
+    const pos=fighter.mesh.position;
+    const target=enemies.filter(e=>e.hp>0).sort((a,b)=>Math.hypot(a.mesh.position.x-pos.x,a.mesh.position.z-pos.z)-Math.hypot(b.mesh.position.x-pos.x,b.mesh.position.z-pos.z))[0];
+    if(!target){pos.x=THREE.MathUtils.damp(pos.x,fighter.ox,1.8,dt);pos.z=THREE.MathUtils.damp(pos.z,fighter.oz,1.8,dt);continue;}
+    const dx=target.mesh.position.x-pos.x,dz=target.mesh.position.z-pos.z,dist=Math.hypot(dx,dz)||1;
+    const range=fighter.role==='archer'?10:2.2,stop=fighter.role==='archer'?7:1.7;
+    if(dist>stop){pos.x+=(dx/dist)*(fighter.role==='archer'?4.1:3.5)*dt;pos.z+=(dz/dist)*(fighter.role==='archer'?4.1:3.5)*dt;fighter.mesh.rotation.y=Math.atan2(dx,dz);}
+    if(dist<=range&&fighter.cooldown<=0){
+      target.hp-=fighter.role==='archer'?1.5:1.25;fighter.cooldown=fighter.role==='archer'?1.35:.82;
+      fighter.mesh.rotation.y=Math.atan2(dx,dz);
+      if(target.hp<=0&&!target._kingdomRewarded){target._kingdomRewarded=true;target.mesh.visible=false;save.coins=(save.coins||0)+5;persistSave();updateHUD();showToast('Your '+fighter.role+' defeated a monster! +5 coins');}
+    }
+  }
+}
+function updateKingdomConstruction(dt){
+  for(let i=kingdomBuildAnimations.length-1;i>=0;i--){
+    const a=kingdomBuildAnimations[i];a.elapsed+=dt;const p=Math.min(1,a.elapsed/a.duration),ease=1-Math.pow(1-p,3);
+    a.mesh.scale.setScalar(.04+.96*ease);
+    if(p>=1)kingdomBuildAnimations.splice(i,1);
   }
 }
 
@@ -808,7 +826,7 @@ function buildLevel(num) {
   scene.add(worldGroup);
 
   collectibles = []; enemies = []; npcs = []; altars = []; trees = []; rocks = []; obstacles = [];
-  kingdomBuildings = []; kingdomFighters = [];
+  kingdomBuildings = []; kingdomFighters = []; kingdomBuildAnimations = [];
   portal = null; waterMesh = null; bridge = null; bridgeBuilt = false; bridgeBuildTimer = 0;
   levelArtifacts = 0;
   levelArtifactsTotal = 2 + Math.min(4, Math.floor((levelNum - 1) / 10));
@@ -1188,6 +1206,7 @@ function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
   if (waterMesh) waterMesh.position.y = -0.8 + Math.sin(now * 0.0018) * 0.16;
+  updateKingdomConstruction(dt);
 
   if (playing && !paused) {
     if (pState.hitCooldown > 0) pState.hitCooldown -= dt;
