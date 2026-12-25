@@ -86,6 +86,24 @@
   .hero-card p { margin:0; color:var(--muted); font-size:12px; line-height:1.45; }
   .hero-selected { position:absolute; top:10px; right:10px; padding:5px 8px; border-radius:99px; background:rgba(34,197,94,.2); color:#86efac; font-size:11px; font-weight:800; }
   @media(max-width:520px) { .hero-select-grid { grid-template-columns:1fr; } .hero-card { min-height:220px; } .hero-art { height:105px; font-size:66px; } }
+
+.island-map-wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(220px,.8fr);gap:12px;align-items:start}
+.island-map-world{border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px;margin:8px 0;background:rgba(8,18,35,.42)}
+.island-map-world h3{font-size:13px;margin:0 0 8px;color:#f5c542}
+.island-map-nodes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.island-node{position:relative;min-height:54px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:linear-gradient(145deg,#1d6470,#16415c);color:#fff;font-weight:800;cursor:pointer;padding:4px}
+.island-node:before{content:"";position:absolute;inset:5px 9px 18px;border-radius:50%;background:radial-gradient(ellipse at 35% 30%,#8ebd79,#426b45 70%);opacity:.9}
+.island-node span,.island-node small{position:relative;z-index:1;display:block}
+.island-node small{font-size:10px}.island-node.current{outline:2px solid #f5c542;box-shadow:0 0 12px #f5c54266}
+.island-node.done{border-color:#38c78b;background:linear-gradient(145deg,#176344,#124c4a)}
+.island-node.selected{box-shadow:0 0 0 3px #38bdf8}
+.island-node .enemy-badge{position:absolute;right:3px;top:2px;font-size:10px;border-radius:10px;background:#8b2525;padding:1px 4px;z-index:2}
+.island-map-detail{border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:14px;background:rgba(8,18,35,.58)}
+.island-map-detail h3{margin:0 0 8px;color:#f5c542}
+.island-map-detail .threat{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.island-map-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;opacity:.85;margin:8px 0}
+@media(max-width:620px){.island-map-wrap{grid-template-columns:1fr}.island-map-nodes{grid-template-columns:repeat(5,minmax(0,1fr))}.island-node{min-height:48px}}
+
 </style>
 </head>
 <body>
@@ -110,6 +128,7 @@
     </div>
     <div class="hud-actions">
       <button class="icon-btn" id="btn-hud-inv" title="Inventory">🎒</button>
+      <button class="icon-btn" id="btn-hud-map" title="Island map">🗺️</button>
       <button class="icon-btn" id="btn-hud-kingdom" title="Build kingdom">🏰</button>
       <button class="icon-btn" id="btn-hud-pause" title="Pause">⏸️</button>
     </div>
@@ -718,6 +737,40 @@ function updateKingdomFighters(dt){
   }
 }
 
+
+function islandThreatInfo(level){
+  const count=2+Math.floor(level/8);
+  return {count,orcs:Math.ceil(count/2),boars:Math.floor(count/2),world:Math.floor((level-1)/10)};
+}
+function openIslandMap(selectedLevel=levelNum){
+  if(!playing)return;
+  paused=true;
+  let selected=Math.max(1,Math.min(50,Number(selectedLevel)||1));
+  const worldsHtml=WORLDS.map((w,wi)=>{
+    const nodes=Array.from({length:10},(_,j)=>{
+      const lv=wi*10+j+1,threat=islandThreatInfo(lv),classes=['island-node'];
+      if(lv===levelNum)classes.push('current');
+      if((save.completedLevels||[]).includes(lv))classes.push('done');
+      if(lv===selected)classes.push('selected');
+      return '<button class="'+classes.join(' ')+'" data-island="'+lv+'"><span>🏝️</span><small>'+lv+'</small><b class="enemy-badge">⚔'+threat.count+'</b></button>';
+    }).join('');
+    return '<section class="island-map-world"><h3>'+w.name+'</h3><div class="island-map-nodes">'+nodes+'</div></section>';
+  }).join('');
+  openModal('<h2>World Map • 50 Islands</h2><p class="hint-text">Tap an island to inspect its monster patrols. Gold marks your current island; green marks completed islands.</p><div class="island-map-legend"><span>🟡 Current</span><span>🟢 Completed</span><span>⚔️ Enemy count</span></div><div class="island-map-wrap"><div>'+worldsHtml+'</div><aside class="island-map-detail" id="island-map-detail"></aside></div><div class="modal-footer"><button class="btn secondary" id="island-map-close">Close</button></div>');
+  const renderDetail=()=>{
+    const threat=islandThreatInfo(selected),live=selected===levelNum?enemies.filter(e=>e.hp>0):null;
+    const orcs=live?live.filter(e=>e.type==='orc').length:threat.orcs;
+    const boars=live?live.filter(e=>e.type==='boar').length:threat.boars;
+    const complete=(save.completedLevels||[]).includes(selected);
+    document.getElementById('island-map-detail').innerHTML='<h3>🏝️ Island '+selected+'</h3><p class="hint-text">'+WORLDS[threat.world].name+'</p><div class="threat"><span>👹 Orcs</span><strong>'+orcs+'</strong></div><div class="threat"><span>🐗 Wild boars</span><strong>'+boars+'</strong></div><div class="threat"><span>⚔️ Total enemies</span><strong>'+(orcs+boars)+'</strong></div><div class="threat"><span>🧭 Status</span><strong>'+(selected===levelNum?'You are here':complete?'Completed':'Unexplored')+'</strong></div><p class="hint-text">'+(live?'Live enemy count.':'Estimated patrol count for this island.')+'</p><button class="btn" id="travel-to-island">Travel to Island '+selected+'</button>';
+    document.querySelectorAll('[data-island]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.island)===selected));
+    document.getElementById('travel-to-island').onclick=()=>{const target=selected;screenModal.classList.add('hidden');if(save.selectedCharacter)startGame(target);else showCharacterSelect(target);};
+  };
+  document.querySelectorAll('[data-island]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.island);renderDetail();});
+  document.getElementById('island-map-close').onclick=closeModal;
+  renderDetail();
+}
+
 function openBridgeModal() {
   if(!playing||paused||!bridge)return;
   if(bridgeBuilt){showToast('The bridge is complete. Cross to the next island!');return;}
@@ -1117,6 +1170,7 @@ document.getElementById('btn-achievements').onclick = openAchievements;
 document.getElementById('btn-settings').onclick = openSettings;
 document.getElementById('btn-howto').onclick = openHowTo;
 document.getElementById('btn-hud-inv').onclick = openInventory;
+document.getElementById('btn-hud-map').onclick = openIslandMap;
 document.getElementById('btn-hud-kingdom').onclick = openKingdomMenu;
 document.getElementById('btn-hud-pause').onclick = togglePause;
 
