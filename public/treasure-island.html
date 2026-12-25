@@ -947,7 +947,7 @@ function buildLevel(num) {
   waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.y = -0.8; worldGroup.add(waterMesh);
   const farIsland = new THREE.Mesh(new THREE.CylinderGeometry(30,36,6,36),beachMat); farIsland.position.set(0,-3,-85); farIsland.receiveShadow=true; worldGroup.add(farIsland);
   const farRim = new THREE.Mesh(new THREE.TorusGeometry(29.2,0.65,8,56),beachMat); farRim.rotation.x=Math.PI/2;farRim.position.set(0,-0.08,-85);worldGroup.add(farRim);
-  const farGrass=new THREE.Mesh(new THREE.CircleGeometry(25.2,56),new THREE.MeshStandardMaterial({color:0x4f963f,roughness:1}));farGrass.rotation.x=-Math.PI/2;farGrass.position.set(0,-0.955,-85);farGrass.receiveShadow=true;worldGroup.add(farGrass);
+  const farGrass=new THREE.Mesh(new THREE.CircleGeometry(25.2,56),new THREE.MeshStandardMaterial({color:0x4f963f,roughness:1}));farGrass.rotation.x=-Math.PI/2;farGrass.position.set(0,0.045,-85);farGrass.receiveShadow=true;worldGroup.add(farGrass);
 
   for (let i = 0; i < 22 + worldIdx * 4; i++) {
     const angle = rand() * Math.PI * 2, dist = 16 + rand() * 29;
