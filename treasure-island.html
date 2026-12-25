@@ -711,7 +711,7 @@ function kingdomSaveList() {
   return save.kingdomByLevel[key];
 }
 function createKingdomBuilding(type,x,z,constructing=false) {
-  const root=new THREE.Group(), stone=new THREE.MeshStandardMaterial({color:type==='house'?0xc9a77b:0x858b94,roughness:.9}), dark=new THREE.MeshStandardMaterial({color:0x4b5563}), wood=new THREE.MeshStandardMaterial({color:0x80512e}), roof=new THREE.MeshStandardMaterial({color:type==='house'?0x9f3d2d:0x374151});
+  const root=new THREE.Group(), stone=new THREE.MeshStandardMaterial({color:type==='house'?0xc9a77b:0x858b94,roughness:.9}), dark=new THREE.MeshStandardMaterial({color:0x4b5563}), wood=new THREE.MeshStandardMaterial({color:0x80512e}), roof=new THREE.MeshStandardMaterial({color:type==='house'?0x9f3d2d:0x374151});const gold=new THREE.MeshStandardMaterial({color:0xd6a52b,metalness:.45,roughness:.4});
   const box=(w,h,d,mat,px,py,pz)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(px,py,pz);m.castShadow=true;m.receiveShadow=true;root.add(m);};
   if(type==='house'){
     box(5,3.2,4.5,stone,0,1.6,0);const r=new THREE.Mesh(new THREE.ConeGeometry(3.65,2.5,4),roof);r.position.y=4.35;r.rotation.y=Math.PI/4;r.castShadow=true;root.add(r);box(1.05,1.8,.18,wood,0,.9,2.28);
@@ -772,7 +772,7 @@ function openKingdomMenu(){
 function buildKingdomStructure(type,cost){
   const list=kingdomSaveList();if(type!=='house'&&list.some(b=>b.type===type)){showToast('Only one '+cost.label+' can be built on each island.');return;}
   save.wood-=cost.wood;save.stones-=cost.stones;save.coins-=cost.coins;
-  const angle=player.rotation.y,x=THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*11,-37,37),z=THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*11,-37,37);
+  const angle=player.rotation.y,x=type==='harbor'?THREE.MathUtils.clamp(player.position.x,-24,24):THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*11,-37,37),z=type==='harbor'?29:THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*11,-37,37);
   const record={type,x,z};list.push(record);const mesh=createKingdomBuilding(type,x,z,true);kingdomBuildings.push({...record,mesh});persistSave();updateHUD();audio.coin();closeModal();showToast(cost.label+' construction started! Watch it rise piece by piece.');
 }
 function updateKingdomFighters(dt){
