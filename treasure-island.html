@@ -197,7 +197,7 @@
 .world-map-node{width:clamp(23px,3.5vw,40px);height:clamp(23px,3.5vw,40px);font-size:clamp(9px,1.2vw,12px)}
 .world-map-routes{opacity:.34}
 .world-map-region-label{z-index:1}
-.hud-exit-btn{border-color:#fca5a5;background:rgba(95,20,25,.94);color:#fff}
+.hud-exit-btn{border-color:#fca5a5;background:rgba(95,20,25,.94);color:#fff}.hud-exit-btn .hud-label{font-size:9px;letter-spacing:-.2px}
 @media(max-width:700px){
  #screen-modal .modal.world-map-modal{padding:6px}
  .world-map-content{gap:6px}
@@ -245,7 +245,7 @@
       <button class="icon-btn" id="btn-hud-map" title="Island map" aria-label="Island map"><span class="hud-icon" aria-hidden="true">🗺️</span><span class="hud-label">MAP</span></button>
       <button class="icon-btn" id="btn-hud-kingdom" title="Build kingdom" aria-label="Build kingdom"><span class="hud-icon" aria-hidden="true">🏰</span><span class="hud-label">BUILD</span></button>
       <button class="icon-btn" id="btn-hud-pause" title="Pause" aria-label="Pause"><span class="hud-icon" aria-hidden="true">⏸️</span><span class="hud-label">PAUSE</span></button>
-      <button class="icon-btn hud-exit-btn" id="btn-hud-exit" title="Exit to game menu" aria-label="Exit to game menu"><span class="hud-icon" aria-hidden="true">↩️</span><span class="hud-label">EXIT</span></button>
+      <button class="icon-btn hud-exit-btn" id="btn-hud-exit" title="Exit Treasure Island and return to Danat Quiz" aria-label="Exit Treasure Island and return to Danat Quiz"><span class="hud-icon" aria-hidden="true">↩️</span><span class="hud-label">DANAT QUIZ</span></button>
     </div>
   </div>
 </div>
@@ -1381,7 +1381,13 @@ document.getElementById('btn-hud-inv').onclick = openInventory;
 document.getElementById('btn-hud-map').onclick = openIslandMap;
 document.getElementById('btn-hud-kingdom').onclick = openKingdomMenu;
 document.getElementById('btn-hud-pause').onclick = togglePause;
-document.getElementById('btn-hud-exit').onclick = returnToMenu;
+function exitTreasureIsland() {
+  // Treasure Island is launched as a top-level page from the Danat Quiz arcade.
+  // Return to the app root, not the local Treasure Island title/menu screen.
+  playing = false; paused = false;
+  window.location.replace(new URL('./', window.location.href).href);
+}
+document.getElementById('btn-hud-exit').onclick = exitTreasureIsland;
 
 let lastTime = performance.now();
 function animate(now) {
