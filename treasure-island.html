@@ -1381,7 +1381,7 @@ document.getElementById('btn-hud-inv').onclick = openInventory;
 document.getElementById('btn-hud-map').onclick = openIslandMap;
 document.getElementById('btn-hud-kingdom').onclick = openKingdomMenu;
 document.getElementById('btn-hud-pause').onclick = togglePause;
-document.getElementById('btn-hud-exit').onclick = () => { if (playing && confirm('Exit Treasure Island and return to the game menu?')) returnToMenu(); };
+document.getElementById('btn-hud-exit').onclick = returnToMenu;
 
 let lastTime = performance.now();
 function animate(now) {
