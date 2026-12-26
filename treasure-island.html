@@ -236,6 +236,7 @@
         <span>🗿 <span id="hud-artifacts">0/3</span></span>
         <span>🪵 <span id="hud-wood">0</span></span>
         <span>🪨 <span id="hud-stones">0</span></span>
+        <span>🌾 <span id="hud-food">0</span></span>
       </div>
       <div class="meter-wrap"><span>❤️ HP</span><div class="hp-bar"><div class="hp-fill" id="hp-fill"></div></div><span id="hp-text">150/150</span></div>
       <div class="meter-wrap"><span>⚡ STAMINA</span><div class="hp-bar"><div class="stamina-fill" id="stamina-fill"></div></div><span id="stamina-text">100/100</span></div>
@@ -1127,6 +1128,7 @@ function updateHUD() {
   document.getElementById('hud-artifacts').textContent = `${levelArtifacts}/${levelArtifactsTotal}`;
   document.getElementById('hud-wood').textContent = save.wood || 0;
   document.getElementById('hud-stones').textContent = save.stones || 0;
+  document.getElementById('hud-food').textContent = save.food || 0;
   const kingdomButton = document.getElementById('btn-hud-kingdom');
   if (kingdomButton) kingdomButton.textContent = '🏰 ' + (save.kingdomByLevel?.[String(levelNum)] || []).length + ' • ⚔️ ' + Number(save.fightersByLevel?.[String(levelNum)] || 0);
   const hpRatio = Math.max(0, Math.min(1, hp / maxHp));
