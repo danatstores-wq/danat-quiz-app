@@ -1666,7 +1666,8 @@ function animate(now) {
     updateKingdomDefenses(dt);
 
     if (portal) {
-      const unlocked = (levelArtifacts >= levelArtifactsTotal) && altarSolved && bridgeBuilt;
+      const islandEnemiesCleared=enemies.filter(e=>!e.raid).every(e=>e.hp<=0);
+      const unlocked = (levelArtifacts >= levelArtifactsTotal) && altarSolved && bridgeBuilt && islandEnemiesCleared;
       portal.inner.material.color.setHex(unlocked ? 0x22c55e : 0x38bdf8);
       portal.inner.material.opacity = unlocked ? 0.65 : 0.25;
       if (Math.hypot(player.position.x - portal.x, player.position.z - portal.z) < 2.6) {
@@ -1678,7 +1679,7 @@ function animate(now) {
           openModal(`<h2>${t('victory')}</h2><p class="hint-text">Reward: +50 Gold Coins</p><div class="modal-footer">${levelNum < 50 ? `<button class="btn" id="v-next">${t('next')}</button>` : ''}<button class="btn secondary" id="v-menu">${t('menu')}</button></div>`);
           const vn = document.getElementById('v-next'); if (vn) vn.onclick = () => startGame(levelNum + 1);
           document.getElementById('v-menu').onclick = returnToMenu;
-        } else showToast(!bridgeBuilt ? 'Build the bridge on the starting island first!' : t('portalLocked'));
+        } else showToast(!bridgeBuilt ? 'Build the bridge on the starting island first!' : !islandEnemiesCleared ? 'Defeat every island monster before claiming this land!' : t('portalLocked'));
       }
     }
   } else {
