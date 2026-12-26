@@ -843,7 +843,7 @@ function createKingdomFighter(x,z,index,role='knight'){
   kingdomFighters.push({mesh:root,role,cooldown:.3*(index%3),ox:root.position.x,oz:root.position.z});
 }
 function restoreKingdomForLevel(){
-  const list=kingdomSaveList();for(const b of list){const mesh=createKingdomBuilding(b.type,b.x,b.z,false);kingdomBuildings.push({...b,mesh});}
+  const list=kingdomSaveList();for(const b of list){const mesh=createKingdomBuilding(b.type,b.x,b.z,false);kingdomBuildings.push({...b,mesh,hp:Number(b.hp)||100,maxHp:100});}
   const barracks=kingdomBuildings.find(b=>b.type==='training'||b.type==='barracks'),count=Number(save.fightersByLevel[String(levelNum)]||0);
   const archers=Number(save.archersByLevel?.[String(levelNum)]||0);if(barracks){for(let i=0;i<Math.max(0,count-archers);i++)createKingdomFighter(barracks.x,barracks.z,i,'knight');for(let i=0;i<archers;i++)createKingdomFighter(barracks.x,barracks.z,count+i,'archer');}
 }
@@ -873,8 +873,86 @@ function buildKingdomStructure(type,cost){
   // The harbor is reserved for the sandy south beach; its dock and ship extend into the sea.
   const x=type==='harbor'?0:THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*11,-37,37);
   const z=type==='harbor'?42.2:THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*11,-37,37);
-  const record={type,x,z};list.push(record);const mesh=createKingdomBuilding(type,x,z,true);kingdomBuildings.push({...record,mesh});persistSave();updateHUD();audio.coin();closeModal();showToast(cost.label+' construction started! Watch it rise piece by piece.');
+  const record={type,x,z};list.push(record);const mesh=createKingdomBuilding(type,x,z,true);kingdomBuildings.push({...record,mesh,hp:100,maxHp:100});persistSave();updateHUD();audio.coin();closeModal();showToast(cost.label+' construction started! Watch it rise piece by piece.');
 }
+let monsterRaidClock=0, activeMonsterRaid=null;
+function createRaidShip(x,z){
+  const ship=new THREE.Group();
+  const hullMat=new THREE.MeshStandardMaterial({color:0x57351f,roughness:.85}),deckMat=new THREE.MeshStandardMaterial({color:0x9b6738,roughness:.9}),sailMat=new THREE.MeshStandardMaterial({color:0x9b2533,side:THREE.DoubleSide});
+  const hull=new THREE.Mesh(new THREE.ConeGeometry(2.5,7,4),hullMat);hull.rotation.x=Math.PI/2;hull.rotation.y=Math.PI/4;hull.position.y=.15;ship.add(hull);
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(3.1,.22,4.6),deckMat);deck.position.y=.55;ship.add(deck);
+  const mast=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,4.8,8),deckMat);mast.position.set(0,2.9,0);ship.add(mast);
+  const sail=new THREE.Mesh(new THREE.PlaneGeometry(2.7,3.3),sailMat);sail.position.set(0,3.05,.15);ship.add(sail);
+  ship.position.set(x,.05,z);ship.rotation.y=Math.PI;ship.traverse(o=>{if(o.isMesh)o.castShadow=true;});worldGroup.add(ship);return ship;
+}
+function spawnMonsterRaid(){
+  const ship=createRaidShip(0,66),raid={ship,elapsed:0,landed:false,enemies:[],target:null,damageClock:0};
+  activeMonsterRaid=raid;
+  for(let i=0;i<2;i++){
+    const type=i===0?'orc':'boar',root=new THREE.Group();
+    const placeholder=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.6,1.1),new THREE.MeshStandardMaterial({color:type==='boar'?0x8b5e34:0x64748b}));
+    placeholder.position.y=.6;placeholder.castShadow=true;root.add(placeholder);
+    const x=i===0?-1.8:1.8,z=38.5;root.position.set(x,0,66);root.userData.actionTarget={kind:'enemy',ref:null};worldGroup.add(root);
+    const enemy={type,mesh:root,placeholder,model:null,mixer:null,actions:null,activeAction:null,ox:x,oz:z,x,z:66,hp:type==='boar'?5:5,speed:2.15,phase:0,raid:true,landed:false,raidAttackClock:0};
+    root.userData.actionTarget.ref=enemy;enemies.push(enemy);raid.enemies.push(enemy);loadEnemyModel(enemy);
+  }
+  showToast('⚠️ RAID! Two monsters are arriving by ship!');
+}
+function finishMonsterRaid(){
+  if(!activeMonsterRaid)return;
+  if(activeMonsterRaid.ship){worldGroup.remove(activeMonsterRaid.ship);activeMonsterRaid.ship.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(o.material?.dispose)o.material.dispose();}});}
+  activeMonsterRaid=null;showToast('Island defended! The monster raid is over.');
+}
+function updateMonsterRaids(dt){
+  if(!activeMonsterRaid){
+    monsterRaidClock+=dt;
+    if(monsterRaidClock>=300){monsterRaidClock=0;spawnMonsterRaid();}
+    return;
+  }
+  const raid=activeMonsterRaid;raid.elapsed+=dt;
+  if(raid.ship){
+    const shipZ=Math.max(42,66-raid.elapsed*3.4);raid.ship.position.z=shipZ;raid.ship.position.x=Math.sin(raid.elapsed*.45)*.6;
+    if(shipZ<=42){raid.ship.position.z=42;raid.landed=true;}
+  }
+  const buildings=kingdomBuildings.filter(b=>b.mesh?.visible&&!b.destroyed);
+  for(const e of raid.enemies){
+    if(e.hp<=0){e.mesh.visible=false;continue;}
+    if(!raid.landed){e.mesh.position.set(e.ox,0,Math.max(42,66-raid.elapsed*3.4));continue;}
+    if(!e.landed){e.x=e.ox;e.z=39;e.mesh.position.set(e.x,0,e.z);e.landed=true;showToast('Two monsters landed! Protect your buildings and farms!');}
+    const target=buildings.slice().sort((a,b)=>{
+      const score=v=>(v.type==='farm'?0:1)*100+Math.hypot(v.x-e.x,v.z-e.z);
+      return score(a)-score(b);
+    })[0];
+    if(target){
+      const dx=target.x-e.x,dz=target.z-e.z,dist=Math.hypot(dx,dz)||1;
+      if(dist>3.2){e.x+=dx/dist*e.speed*dt;e.z+=dz/dist*e.speed*dt;setEnemyAction(e,'run');}
+      else{
+        setEnemyAction(e,'attack');e.raidAttackClock=(e.raidAttackClock||0)+dt;
+        if(e.raidAttackClock>=1.25){
+          e.raidAttackClock=0;target.hp=Math.max(0,(Number(target.hp)||100)-8);
+          const ratio=target.hp/(target.maxHp||100);
+          target.mesh.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){o.material.color.setHex(ratio<.35?0x8b3030:ratio<.7?0xb58b55:(target.type==='farm'?0x79502d:0xffffff));}});
+          showToast(target.type==='farm'?'Monsters are destroying your farm!':'Monsters are attacking your '+target.type+'!');
+          if(target.hp<=0){
+            target.destroyed=true;target.mesh.visible=false;
+            const list=kingdomSaveList(),idx=list.findIndex(b=>b.type===target.type&&Math.abs(b.x-target.x)<.1&&Math.abs(b.z-target.z)<.1);
+            if(idx>=0)list.splice(idx,1);
+            if(target.type==='farm'&&save.farmReadyAt)delete save.farmReadyAt[String(levelNum)];
+            persistSave();updateHUD();showToast('Your '+target.type+' was destroyed!');
+          }
+        }
+      }
+    }else{
+      const dx=player.position.x-e.x,dz=player.position.z-e.z,dist=Math.hypot(dx,dz)||1;
+      if(dist>1.8){e.x+=dx/dist*e.speed*dt;e.z+=dz/dist*e.speed*dt;}
+      else if(pState.hitCooldown<=0){hp-=10;pState.hitCooldown=1.1;pState.lastDamageAt=performance.now()/1000;audio.hit();updateHUD();}
+    }
+    e.mesh.position.set(e.x,0,e.z);e.mesh.rotation.y=Math.atan2(player.position.x-e.x,player.position.z-e.z);
+    if(e.mixer)e.mixer.update(dt);
+  }
+  if(raid.enemies.every(e=>e.hp<=0)){finishMonsterRaid();}
+}
+
 function updateKingdomFighters(dt){
   for(const fighter of kingdomFighters){
     fighter.cooldown=Math.max(0,fighter.cooldown-dt);
@@ -984,7 +1062,7 @@ function buildLevel(num) {
   scene.add(worldGroup);
 
   collectibles = []; enemies = []; npcs = []; altars = []; trees = []; rocks = []; obstacles = [];
-  kingdomBuildings = []; kingdomFighters = []; kingdomBuildAnimations = [];
+  kingdomBuildings = []; kingdomFighters = []; kingdomBuildAnimations = []; monsterRaidClock=0; activeMonsterRaid=null;
   portal = null; waterMesh = null; bridge = null; bridgeBuilt = false; bridgeBuildTimer = 0;
   levelArtifacts = 0;
   levelArtifactsTotal = 2 + Math.min(4, Math.floor((levelNum - 1) / 10));
@@ -1503,7 +1581,7 @@ function animate(now) {
     }
 
     for (const e of enemies) {
-      if (e.hp <= 0) continue;
+      if (e.raid || e.hp <= 0) continue;
       const dx = player.position.x - e.x, dz = player.position.z - e.z;
       const distP = Math.hypot(dx, dz);
       if (distP < 11) {
@@ -1519,6 +1597,7 @@ function animate(now) {
       }
     }
 
+    updateMonsterRaids(dt);
     updateKingdomFighters(dt);
 
     if (portal) {
