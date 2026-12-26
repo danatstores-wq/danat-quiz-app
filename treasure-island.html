@@ -845,7 +845,7 @@ function createKingdomBuilding(type,x,z,constructing=false) {
     const sail=new THREE.Mesh(new THREE.PlaneGeometry(2.7,3.4),new THREE.MeshStandardMaterial({color:0xe9dfc6,side:THREE.DoubleSide,roughness:.9}));sail.position.set(0,3.5,8.4);root.add(sail);
     const flag=new THREE.Mesh(new THREE.BoxGeometry(.9,.5,.06),new THREE.MeshStandardMaterial({color:0x9f2438}));flag.position.set(0,5.85,8.4);root.add(flag);
   }
-  root.position.set(x,0,z);root.scale.setScalar(1);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});worldGroup.add(root);if(constructing){const parts=root.children.slice();parts.forEach((part,i)=>{part.visible=i===0;});kingdomBuildAnimations.push({mesh:root,parts,elapsed:0,duration:3.2});}return root;
+  root.position.set(x,0,z);root.scale.setScalar(1);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});worldGroup.add(root);if(type==='farm'){root.userData.actionTarget={kind:'farm',ref:{type:'farm',x,z,mesh:root}};}if(constructing){const parts=root.children.slice();parts.forEach((part,i)=>{part.visible=i===0;});kingdomBuildAnimations.push({mesh:root,parts,elapsed:0,duration:3.2});}return root;
 }
 function createKingdomFighter(x,z,index,role='knight'){
   const root=new THREE.Group(),armor=new THREE.MeshStandardMaterial({color:role==='archer'?0x426b45:0x9ca3af,metalness:.55,roughness:.42}),dark=new THREE.MeshStandardMaterial({color:0x273449}),gold=new THREE.MeshStandardMaterial({color:0xd6a52b,metalness:.45});
@@ -877,7 +877,7 @@ function openKingdomMenu(){
   document.getElementById('recruit-archer').onclick=()=>recruit('archer',20);
   document.getElementById('kingdom-close').onclick=closeModal;
   document.getElementById('kingdom-back').onclick=closeModal;
-  document.getElementById('harvest-food').onclick=()=>{const readyAt=Number(save.farmReadyAt?.[String(levelNum)]||0);if(!farm||readyAt>Date.now())return;save.food=(save.food||0)+12;if(!save.farmReadyAt)save.farmReadyAt={};save.farmReadyAt[String(levelNum)]=Date.now()+180000;persistSave();updateHUD();showToast('Harvest complete! +12 food blocks. New crops are growing for 3 minutes.');openKingdomMenu();};
+  document.getElementById('harvest-food').onclick=()=>{const farmBuilding=kingdomBuildings.find(b=>b.type==='farm'&&!b.destroyed);if(!farmBuilding||!harvestFarmCrop(farmBuilding))return;openKingdomMenu();};
 }
 function buildKingdomStructure(type,cost){
   const list=kingdomSaveList();if(type!=='house'&&list.some(b=>b.type===type)){showToast('Only one '+cost.label+' can be built on each island.');return;}
@@ -1338,10 +1338,20 @@ const sprintBtn = document.getElementById('btn-sprint');
 sprintBtn.addEventListener('pointerdown', e => { e.preventDefault(); pState.sprint = !pState.sprint; sprintBtn.classList.toggle('active', pState.sprint); });
 
 function tryJump() { if (playing && !paused && pState.onGround) { pState.velY = 9.8; pState.onGround = false; audio.jump(); } }
+function harvestFarmCrop(farm){
+  if(!farm||!farm.mesh?.visible)return false;
+  const readyAt=Number(save.farmReadyAt?.[String(levelNum)]||0),remaining=readyAt-Date.now();
+  if(remaining>0){showToast('Crops are still growing. Ready in '+Math.ceil(remaining/1000)+' seconds.');return true;}
+  save.food=(Number(save.food)||0)+12;
+  if(!save.farmReadyAt)save.farmReadyAt={};
+  save.farmReadyAt[String(levelNum)]=Date.now()+180000;
+  persistSave();updateHUD();audio.coin();showToast('You harvested the crops! +12 food blocks. New crops will be ready in 3 minutes.');return true;
+}
 function performTargetAction(target) {
   if (!target || !target.ref || attackMotion > 0.08) return;
   const ref = target.ref;
   if (target.kind === 'bridge') { pState.autoTarget = null; openBridgeModal(); return; }
+  if (target.kind === 'farm') { pState.autoTarget=null; harvestFarmCrop(ref); return; }
   const actionCost = target.kind === 'enemy' ? 10 : (target.kind === 'rock' ? 3 : 2);
   if (stamina < actionCost) { showToast('Rest for a moment to recover stamina.'); pState.autoTarget = null; return; }
   stamina = Math.max(0, stamina - actionCost);
@@ -1370,6 +1380,8 @@ function tryCombatAction() {
   if (!playing || paused || attackMotion > 0) return false;
   const px = player.position.x, pz = player.position.z;
   const reach = 4.2;
+  const nearbyFarm = kingdomBuildings.filter(b=>b.type==='farm'&&!b.destroyed&&b.mesh?.visible&&Math.hypot(px-b.x,pz-b.z)<reach).sort((a,b)=>Math.hypot(px-a.x,pz-a.z)-Math.hypot(px-b.x,pz-b.z))[0];
+  if(nearbyFarm){harvestFarmCrop(nearbyFarm);return true;}
   const nearbyTree = trees.filter(tree => !tree.felled && Math.hypot(px - tree.x, pz - tree.z) < reach).sort((a,b) => Math.hypot(px-a.x,pz-a.z)-Math.hypot(px-b.x,pz-b.z))[0];
   const nearbyEnemy = enemies.filter(enemy => enemy.hp > 0 && Math.hypot(px-enemy.x,pz-enemy.z) < reach).sort((a,b) => Math.hypot(px-a.x,pz-a.z)-Math.hypot(px-b.x,pz-b.z))[0];
   const targetTree = nearbyTree && (!nearbyEnemy || Math.hypot(px-nearbyTree.x,pz-nearbyTree.z) <= Math.hypot(px-nearbyEnemy.x,pz-nearbyEnemy.z)) ? nearbyTree : null;
