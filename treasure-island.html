@@ -864,7 +864,10 @@ function createKingdomFighter(x,z,index,role='knight'){
 function restoreKingdomForLevel(){
   const list=kingdomSaveList();for(const b of list){const mesh=createKingdomBuilding(b.type,b.x,b.z,false);const level=Math.max(1,Math.min(7,Number(b.level)||1));mesh.scale.setScalar(1+(level-1)*.055);kingdomBuildings.push({...b,level,mesh,hp:Number(b.hp)||100,maxHp:100+(level-1)*60});}
   const barracks=kingdomBuildings.find(b=>b.type==='training'||b.type==='barracks'),count=Number(save.fightersByLevel[String(levelNum)]||0);
-  const archers=Number(save.archersByLevel?.[String(levelNum)]||0),cavalry=Number(save.cavalryByLevel?.[String(levelNum)]||0);if(barracks){for(let i=0;i<Math.max(0,count-archers-cavalry);i++)createKingdomFighter(barracks.x,barracks.z,i,'knight');for(let i=0;i<archers;i++)createKingdomFighter(barracks.x,barracks.z,count+i,'archer');for(let i=0;i<cavalry;i++)createKingdomFighter(barracks.x,barracks.z,count+archers+i,'cavalry');}
+  const archers=Number(save.archersByLevel?.[String(levelNum)]||0),cavalry=Number(save.cavalryByLevel?.[String(levelNum)]||0),spawn=barracks||{x:0,z:20};
+  for(let i=0;i<Math.max(0,count-archers-cavalry);i++)createKingdomFighter(spawn.x,spawn.z,i,'knight');
+  for(let i=0;i<archers;i++)createKingdomFighter(spawn.x,spawn.z,count+i,'archer');
+  for(let i=0;i<cavalry;i++)createKingdomFighter(spawn.x,spawn.z,count+archers+i,'cavalry');
 }
 function kingdomCost(type){const costs={house:{wood:8,stones:4,coins:0,label:'House'},castle:{wood:30,stones:25,coins:100,label:'Castle'},barracks:{wood:15,stones:10,coins:50,label:'Barracks'},training:{wood:22,stones:16,coins:75,label:'Training Center'},harbor:{wood:25,stones:12,coins:60,label:'Harbor'},defense_tower:{wood:18,stones:22,coins:45,label:'Defense Tower'},wall:{wood:12,stones:18,coins:20,label:'Wall Section'},farm:{wood:0,stones:0,coins:10,label:'Farm'}};return costs[type]||costs.house;}
 function openKingdomMenu(){
@@ -954,7 +957,7 @@ function updateMonsterRaids(dt){
     if(!raid.landed){e.mesh.position.set(e.ox,0,Math.max(42,66-raid.elapsed*3.4));continue;}
     if(!e.landed){e.x=e.ox;e.z=39;e.mesh.position.set(e.x,0,e.z);e.landed=true;showToast('Two monsters landed! Protect your buildings and farms!');}
     const target=buildings.slice().sort((a,b)=>{
-      const score=v=>(v.type==='farm'?0:1)*100+Math.hypot(v.x-e.x,v.z-e.z);
+      const score=v=>(v.type==='wall'?0:v.type==='defense_tower'?1:v.type==='farm'?2:3)*100+Math.hypot(v.x-e.x,v.z-e.z);
       return score(a)-score(b);
     })[0];
     if(target){
@@ -1004,6 +1007,16 @@ function updateKingdomFighters(dt){
     }
   }
 }
+function updateKingdomDefenses(dt){
+  for(const tower of kingdomBuildings.filter(b=>b.type==='defense_tower'&&b.mesh?.visible&&!b.destroyed)){
+    tower.cooldown=Math.max(0,(tower.cooldown||0)-dt);if(tower.cooldown>0)continue;
+    const target=enemies.filter(e=>e.hp>0&&e.mesh?.visible).sort((a,b)=>Math.hypot(a.mesh.position.x-tower.x,a.mesh.position.z-tower.z)-Math.hypot(b.mesh.position.x-tower.x,b.mesh.position.z-tower.z))[0];
+    if(!target)continue;const distance=Math.hypot(target.mesh.position.x-tower.x,target.mesh.position.z-tower.z);if(distance>24)continue;
+    target.hp-=2.5*(1+0.12*((Number(tower.level)||1)-1));tower.cooldown=1.1;
+    const archer=tower.mesh.children.find(o=>o.isMesh&&o.geometry?.type==='CapsuleGeometry');if(archer){archer.material.emissive?.setHex(0x553311);setTimeout(()=>archer.material.emissive?.setHex(0x000000),160);}
+    if(target.hp<=0&&!target._towerRewarded){target._towerRewarded=true;target.mesh.visible=false;save.coins=(save.coins||0)+3;persistSave();updateHUD();showToast('Defense tower eliminated a monster! +3 coins');}
+  }
+}
 function updateKingdomConstruction(dt){
   for(let i=kingdomBuildAnimations.length-1;i>=0;i--){
     const a=kingdomBuildAnimations[i];a.elapsed+=dt;const p=Math.min(1,a.elapsed/a.duration);
@@ -1046,7 +1059,7 @@ function openIslandMap(selectedLevel=levelNum){
     const dots=patrols.map(e=>'<i class="enemy-radar-dot '+e.type+'" style="left:'+Math.max(8,Math.min(92,50+e.x*1.55))+'%;top:'+Math.max(8,Math.min(92,50+e.z*1.55))+'%" title="'+e.type+'"></i>').join('');
     document.getElementById('world-map-detail').innerHTML='<h3>🏝️ Island '+selected+'</h3><p class="hint-text">'+WORLDS[threat.world].name+'</p><div class="island-enemy-radar">'+dots+'</div><div class="island-map-legend"><span>🔴 Orcs</span> <span>🟠 Boars</span></div><div class="threat"><span>👹 Orcs</span><strong>'+orcs+'</strong></div><div class="threat"><span>🐗 Wild boars</span><strong>'+boars+'</strong></div><div class="threat"><span>⚔️ Total monsters</span><strong>'+patrols.length+'</strong></div><div class="threat"><span>🧭 Status</span><strong>'+(selected===levelNum?'Your island':complete?'Conquered':'Monster-held')+'</strong></div><button class="btn" id="travel-to-island">Travel to Island '+selected+'</button>';
     document.querySelectorAll('[data-island]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.island)===selected));
-    document.getElementById('travel-to-island').onclick=()=>{const target=selected,unlocked=target===levelNum||complete||(target===Math.min(50,levelNum+1)&&(save.completedLevels||[]).includes(levelNum));if(!unlocked){showToast('Conquer the previous island before sailing here.');return;}if(target!==levelNum){const hasHarbor=kingdomSaveList().some(b=>b.type==='harbor');if(!hasHarbor){showToast('Build a harbor and shipyard before sailing to another island.');return;}if((save.food||0)<5){showToast('You need 5 food blocks to provision the voyage.');return;}save.food-=5;persistSave();updateHUD();}screenModal.classList.add('hidden');modalContent.closest('.modal').classList.remove('world-map-modal');showToast('Your ship is setting sail for Island '+target+'!');setTimeout(()=>{if(save.selectedCharacter)startGame(target);else showCharacterSelect(target);},650);};
+    document.getElementById('travel-to-island').onclick=()=>{const target=selected,unlocked=target===levelNum||complete||(target===Math.min(50,levelNum+1)&&(save.completedLevels||[]).includes(levelNum));if(!unlocked){showToast('Conquer the previous island before sailing here.');return;}if(target!==levelNum){const hasHarbor=kingdomSaveList().some(b=>b.type==='harbor');if(!hasHarbor){showToast('Build a harbor and shipyard before sailing to another island.');return;}if((save.food||0)<5){showToast('You need 5 food blocks to provision the voyage.');return;}save.food-=5;persistSave();updateHUD();}screenModal.classList.add('hidden');modalContent.closest('.modal').classList.remove('world-map-modal');const troopCount=Number(save.fightersByLevel[String(levelNum)]||0),archerCount=Number(save.archersByLevel?.[String(levelNum)]||0),cavalryCount=Number(save.cavalryByLevel?.[String(levelNum)]||0);if(target!==levelNum){save.fightersByLevel[String(target)]=troopCount;save.archersByLevel[String(target)]=archerCount;save.cavalryByLevel[String(target)]=cavalryCount;persistSave();}openModal('<div style="text-align:center;padding:28px 12px"><div style="font-size:64px;animation:shipSail 1.4s ease-in-out infinite alternate">⛵</div><h2>Voyage to Island '+target+'</h2><p class="hint-text">Your ship is carrying '+troopCount+' soldiers, including '+archerCount+' archers and '+cavalryCount+' cavalry.</p><style>@keyframes shipSail{from{transform:translateX(-34px) rotate(-5deg)}to{transform:translateX(34px) rotate(5deg)}}</style></div>');setTimeout(()=>{if(save.selectedCharacter)startGame(target);else showCharacterSelect(target);},1500);};
   };
   document.querySelectorAll('[data-island]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.island);renderDetail();});
   document.getElementById('world-map-back').onclick=()=>{closeModal();};
@@ -1646,6 +1659,7 @@ function animate(now) {
 
     updateMonsterRaids(dt);
     updateKingdomFighters(dt);
+    updateKingdomDefenses(dt);
 
     if (portal) {
       const unlocked = (levelArtifacts >= levelArtifactsTotal) && altarSolved && bridgeBuilt;
