@@ -1038,14 +1038,15 @@ function spawnCollectible(type, x, z) {
   if (type === 'coin') {
     const coin = new THREE.Group();
     const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.13, 32), new THREE.MeshStandardMaterial({ color: 0xd69b16, metalness: 0.82, roughness: 0.28 }));
-    edge.rotation.x = Math.PI / 2; edge.castShadow = true; coin.add(edge);
+    // Lay the coin flat on the ground for the angled top-down camera.
+    edge.castShadow = true; coin.add(edge);
     const texture = new THREE.TextureLoader().load('./images/treasure-island/danat-coin.png');
     texture.colorSpace = THREE.SRGBColorSpace;
     const faceMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, depthWrite: false });
     const topFace = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), faceMaterial);
-    topFace.position.z = 0.071; coin.add(topFace);
+    topFace.rotation.x = -Math.PI / 2; topFace.position.y = 0.071; coin.add(topFace);
     const bottomFace = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), faceMaterial);
-    bottomFace.position.z = -0.071; coin.add(bottomFace);
+    bottomFace.rotation.x = -Math.PI / 2; bottomFace.position.y = -0.071; coin.add(bottomFace);
     coin.traverse(part => { if (part.isMesh) part.castShadow = true; });
     m = coin;
   } else {
@@ -1053,7 +1054,7 @@ function spawnCollectible(type, x, z) {
     const mat = type === 'gem' ? new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4 }) : new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6 });
     m = new THREE.Mesh(geo, mat); m.castShadow = true;
   }
-  m.position.set(x, 1.1, z); worldGroup.add(m);
+  m.position.set(x, type === 'coin' ? 0.18 : 1.1, z); worldGroup.add(m);
   collectibles.push({ type, mesh: m, x, z, got: false });
 }
 
