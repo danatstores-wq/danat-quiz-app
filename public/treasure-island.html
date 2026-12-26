@@ -45,7 +45,7 @@
     .stats-row { flex-wrap: wrap; column-gap: 9px; row-gap: 2px; font-size: 11px; margin-top: 3px; }
     .meter-wrap { gap: 5px; margin-top: 3px; font-size: 9px; }
     .meter-wrap .hp-bar { flex: 1 1 48px; min-width: 48px; max-width: 130px; height: 7px; }
-    .hud-actions { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .hud-actions { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
     .icon-btn { min-width: 0; width: 100%; min-height: 39px; padding: 6px 2px; border-radius: 9px; flex-direction: column; gap: 3px; font-size: 10px; }
     .hud-icon { font-size: 16px; }
     .hud-label { font-size: 10px; }
@@ -185,6 +185,39 @@
 .world-map-node{width:clamp(34px,4.2vw,54px);height:clamp(29px,3.5vw,44px);border-radius:48% 52% 45% 55% / 55% 44% 56% 45%;border:3px solid #d4c18a;background:radial-gradient(ellipse at 35% 25%,#c3e48b 0 12%,#6fa65b 48%,#286449 100%);font-size:12px;box-shadow:0 4px 0 #063847,0 7px 12px #001827aa}
 .world-map-node:after{width:8px;height:8px;right:3px;top:3px}
 .world-map-node.done{background:radial-gradient(ellipse at 35% 25%,#d6efa0,#36a66b 70%,#12604c)}
+
+/* Corrected world-map shell: the full-screen class belongs to the OUTER modal. */
+#screen-modal:has(.world-map-content){padding:0!important;align-items:stretch!important;justify-content:stretch!important}
+#screen-modal .modal.world-map-modal{position:relative;width:100vw!important;max-width:none!important;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:10px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(180deg,#102d43,#071b2b)}
+.world-map-content{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;gap:8px}
+.world-map-head{min-height:58px;flex:0 0 auto}
+.world-map-back{min-height:46px;min-width:132px;white-space:nowrap;position:relative;z-index:10}
+.world-map-layout{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) 250px}
+.world-map-ocean{min-height:0;position:relative;overflow:hidden}
+.world-map-node{width:clamp(23px,3.5vw,40px);height:clamp(23px,3.5vw,40px);font-size:clamp(9px,1.2vw,12px)}
+.world-map-routes{opacity:.34}
+.world-map-region-label{z-index:1}
+.hud-exit-btn{border-color:#fca5a5;background:rgba(95,20,25,.94);color:#fff}
+@media(max-width:700px){
+ #screen-modal .modal.world-map-modal{padding:6px}
+ .world-map-content{gap:6px}
+ .world-map-head{min-height:52px;gap:5px}
+ .world-map-head h2{font-size:15px}
+ .world-map-sub{font-size:10px}
+ .world-map-back{min-width:112px;min-height:44px;padding:7px;font-size:11px}
+ .world-map-layout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+ .world-map-ocean{min-height:0}
+ .world-map-node{width:clamp(21px,7vw,30px);height:clamp(21px,7vw,30px);font-size:9px}
+ .world-map-detail{max-height:22dvh}
+ .hud-actions{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px}
+ .icon-btn{min-height:40px}
+}
+@media(max-width:360px){
+ .world-map-head h2{font-size:13px}
+ .world-map-back{min-width:100px;font-size:10px}
+ .hud-label{font-size:8px}
+}
+
 </style>
 </head>
 <body>
@@ -212,6 +245,7 @@
       <button class="icon-btn" id="btn-hud-map" title="Island map" aria-label="Island map"><span class="hud-icon" aria-hidden="true">🗺️</span><span class="hud-label">MAP</span></button>
       <button class="icon-btn" id="btn-hud-kingdom" title="Build kingdom" aria-label="Build kingdom"><span class="hud-icon" aria-hidden="true">🏰</span><span class="hud-label">BUILD</span></button>
       <button class="icon-btn" id="btn-hud-pause" title="Pause" aria-label="Pause"><span class="hud-icon" aria-hidden="true">⏸️</span><span class="hud-label">PAUSE</span></button>
+      <button class="icon-btn hud-exit-btn" id="btn-hud-exit" title="Exit to game menu" aria-label="Exit to game menu"><span class="hud-icon" aria-hidden="true">↩️</span><span class="hud-label">EXIT</span></button>
     </div>
   </div>
 </div>
@@ -865,11 +899,11 @@ function openIslandMap(selectedLevel=levelNum){
   if(!playing)return;
   paused=true;
   let selected=Math.max(1,Math.min(50,Number(selectedLevel)||1));
-  const centers=[{x:15,y:24},{x:35,y:18},{x:58,y:28},{x:82,y:22},{x:52,y:73}];
-  const offsets=[[-7,-3],[-3,-8],[2,-6],[7,-2],[-8,4],[-3,2],[3,1],[8,5],[-1,8],[5,9]];
+  // Spread all 50 islands across the full ocean in a readable 10 x 5 archipelago.
+  // Every island receives its own non-overlapping map position on small screens too.
   const nodes=Array.from({length:50},(_,index)=>{
-    const lv=index+1,region=Math.floor(index/10),local=index%10,threat=islandThreatInfo(lv),c=centers[region],o=offsets[local];
-    const x=Math.max(5,Math.min(95,c.x+o[0])),y=Math.max(8,Math.min(91,c.y+o[1]));
+    const lv=index+1,region=Math.floor(index/10),local=index%10,threat=islandThreatInfo(lv);
+    const x=5+(local*10),y=12+(region*19);
     const classes=['world-map-node'];
     if(lv===levelNum)classes.push('current');
     if((save.completedLevels||[]).includes(lv))classes.push('done');
@@ -877,9 +911,9 @@ function openIslandMap(selectedLevel=levelNum){
     if(threat.count>=6)classes.push('enemy-heavy');
     return '<button type="button" class="'+classes.join(' ')+'" style="left:'+x+'%;top:'+y+'%" data-island="'+lv+'" aria-label="Island '+lv+', '+threat.count+' monsters" title="Island '+lv+'">'+lv+'</button>';
   }).join('');
-  const routeSvg='<svg class="world-map-routes" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path d="M150 145 C245 70 280 100 350 110 S500 170 580 168 S760 100 820 132 S650 390 520 438"/><path d="M150 145 C100 260 230 310 350 270 S500 170 580 168"/><path d="M350 110 C420 250 420 360 520 438 S700 450 820 132"/><path d="M580 168 C700 250 690 330 520 438"/></svg>';
+  const routeSvg='<svg class="world-map-routes" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path d="M50 72 H950 M50 186 H950 M50 300 H950 M50 414 H950 M50 528 H950"/><path d="M50 72 C240 120 310 140 500 186 S760 250 950 300 M50 186 C260 230 330 260 500 300 S760 360 950 414 M50 300 C250 350 340 380 500 414 S760 470 950 528"/></svg>';
   const regions='<span class="world-map-region-label" style="left:7%;top:7%">Western Isles</span><span class="world-map-region-label" style="left:28%;top:5%">Northern Reach</span><span class="world-map-region-label" style="left:66%;top:8%">Eastern Crown</span><span class="world-map-region-label" style="left:40%;top:88%">Southern Expanse</span>';
-  openModal('<div class="world-map-modal"><div class="world-map-head"><div><h2>WORLD MAP • THE LOST KINGDOM</h2><p class="world-map-sub">All 50 islands • Tap an island to inspect its monster forces.</p></div><button class="btn secondary world-map-back" id="world-map-back">← BACK</button></div><div class="world-map-layout"><div class="world-map-ocean"><div class="world-map-land"><i class="world-map-continent c1"></i><i class="world-map-continent c2"></i><i class="world-map-continent c3"></i><i class="world-map-continent c4"></i><i class="world-map-continent c5"></i></div>'+routeSvg+regions+nodes+'</div><aside class="world-map-detail" id="world-map-detail"></aside></div></div>');
+  openModal('<div class="world-map-content"><div class="world-map-head"><div><h2>WORLD MAP • THE LOST KINGDOM</h2><p class="world-map-sub">All 50 islands • Tap any island to inspect its monster forces.</p></div><button type="button" class="btn secondary world-map-back" id="world-map-back">← BACK TO ISLAND</button></div><div class="world-map-layout"><div class="world-map-ocean">'+routeSvg+regions+nodes+'</div><aside class="world-map-detail" id="world-map-detail"></aside></div></div>');
   modalContent.closest('.modal').classList.add('world-map-modal');
   const renderDetail=()=>{
     const threat=islandThreatInfo(selected),live=selected===levelNum?enemies.filter(e=>e.hp>0):null;
@@ -892,7 +926,7 @@ function openIslandMap(selectedLevel=levelNum){
     document.getElementById('travel-to-island').onclick=()=>{const target=selected;screenModal.classList.add('hidden');modalContent.closest('.modal').classList.remove('world-map-modal');if(save.selectedCharacter)startGame(target);else showCharacterSelect(target);};
   };
   document.querySelectorAll('[data-island]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.island);renderDetail();});
-  document.getElementById('world-map-back').onclick=()=>{modalContent.closest('.modal').classList.remove('world-map-modal');closeModal();};
+  document.getElementById('world-map-back').onclick=()=>{closeModal();};
   renderDetail();
 }
 function openBridgeModal() {
@@ -1267,8 +1301,8 @@ function showPuzzle(altar) {
 }
 
 const screenMenu = document.getElementById('screen-menu'), screenModal = document.getElementById('screen-modal'), modalContent = document.getElementById('modal-content');
-function openModal(html) { modalContent.innerHTML = html; screenModal.classList.remove('hidden'); }
-function closeModal() { screenModal.classList.add('hidden'); if (playing) paused = false; }
+function openModal(html) { modalContent.closest('.modal').classList.remove('world-map-modal'); modalContent.innerHTML = html; screenModal.classList.remove('hidden'); }
+function closeModal() { screenModal.classList.add('hidden'); modalContent.closest('.modal').classList.remove('world-map-modal'); if (playing) paused = false; }
 function startGame(lvl, heroType = save.selectedCharacter || 'knight') {
   audio.init(); save.selectedCharacter = heroType === 'mystic' ? 'mystic' : 'knight'; persistSave(); applyCharacter(save.selectedCharacter);
   screenMenu.classList.add('hidden'); screenModal.classList.add('hidden'); document.getElementById('hud').style.display = 'block'; document.getElementById('mobile-controls').style.display = 'block';
@@ -1347,6 +1381,7 @@ document.getElementById('btn-hud-inv').onclick = openInventory;
 document.getElementById('btn-hud-map').onclick = openIslandMap;
 document.getElementById('btn-hud-kingdom').onclick = openKingdomMenu;
 document.getElementById('btn-hud-pause').onclick = togglePause;
+document.getElementById('btn-hud-exit').onclick = () => { if (playing && confirm('Exit Treasure Island and return to the game menu?')) returnToMenu(); };
 
 let lastTime = performance.now();
 function animate(now) {
