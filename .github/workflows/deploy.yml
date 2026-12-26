@@ -4,6 +4,11 @@ on:
   push:
     branches: [ main ]
 
+# Prevent simultaneous pushes to gh-pages from racing and rejecting each other.
+concurrency:
+  group: github-pages-deploy
+  cancel-in-progress: true
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
