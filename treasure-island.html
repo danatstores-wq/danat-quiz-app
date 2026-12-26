@@ -908,10 +908,11 @@ function buildKingdomStructure(type,cost){
   const list=kingdomSaveList();if(!['house','wall','defense_tower','farm'].includes(type)&&list.some(b=>b.type===type)){showToast('Only one '+cost.label+' can be built on each island.');return;}
   save.wood-=cost.wood;save.stones-=cost.stones;save.coins-=cost.coins;
   if(type==='farm'&&!save.farmReadyAt)save.farmReadyAt={};
-  const angle=player.rotation.y;
-  // The harbor is reserved for the sandy south beach; its dock and ship extend into the sea.
-  const x=type==='harbor'?0:THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*(type==='wall'?9:11),-37,37);
-  const z=type==='harbor'?42.2:THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*(type==='wall'?9:11),-37,37);
+  const angle=player.rotation.y,farmIndex=list.filter(b=>b.type==='farm').length;
+  // The harbor is reserved for the sandy south beach; separate farm plots are spread around the island instead of stacking.
+  const farmOffsetX=type==='farm'?Math.cos(farmIndex*2.4)*13:0,farmOffsetZ=type==='farm'?Math.sin(farmIndex*2.4)*13:0;
+  const x=type==='harbor'?0:THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*(type==='wall'?9:11)+farmOffsetX,-37,37);
+  const z=type==='harbor'?42.2:THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*(type==='wall'?9:11)+farmOffsetZ,-37,37);
   const record={type,x,z,level:1,hp:100};list.push(record);if(type==='farm')save.farmReadyAt[String(levelNum)+':'+Math.round(x)+':'+Math.round(z)]=Date.now()+180000;const mesh=createKingdomBuilding(type,x,z,true);kingdomBuildings.push({...record,mesh,hp:100,maxHp:100,level:1});persistSave();updateHUD();audio.coin();closeModal();showToast(cost.label+' construction started! Watch it rise piece by piece.');
 }
 let monsterRaidClock=0, activeMonsterRaid=null;
