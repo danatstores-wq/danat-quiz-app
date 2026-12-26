@@ -930,7 +930,6 @@ function updateMonsterRaids(dt){
         setEnemyAction(e,'attack');e.raidAttackClock=(e.raidAttackClock||0)+dt;
         if(e.raidAttackClock>=1.25){
           e.raidAttackClock=0;target.hp=Math.max(0,(Number(target.hp)||100)-8);
-          const savedBuilding=kingdomSaveList().find(b=>b.type===target.type&&Math.abs(b.x-target.x)<.1&&Math.abs(b.z-target.z)<.1);if(savedBuilding)savedBuilding.hp=target.hp;
           const ratio=target.hp/(target.maxHp||100);
           target.mesh.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){o.material.color.setHex(ratio<.35?0x8b3030:ratio<.7?0xb58b55:(target.type==='farm'?0x79502d:0xffffff));}});
           showToast(target.type==='farm'?'Monsters are destroying your farm!':'Monsters are attacking your '+target.type+'!');
