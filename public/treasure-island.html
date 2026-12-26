@@ -179,6 +179,12 @@
  .world-map-back{min-width:92px;padding:9px 10px}
 }
 
+
+/* Final world-map sizing: make the archipelago the dominant full-screen view. */
+.world-map-ocean{background-color:#07506c;background-image:radial-gradient(ellipse at 15% 20%,#14718a 0,transparent 38%),radial-gradient(ellipse at 78% 76%,#0d6b7c 0,transparent 42%),repeating-linear-gradient(12deg,transparent 0 38px,#9bd9e622 39px 40px,transparent 41px 78px),radial-gradient(ellipse at 50% 50%,#0b7890 0,#06435f 80%)}
+.world-map-node{width:clamp(34px,4.2vw,54px);height:clamp(29px,3.5vw,44px);border-radius:48% 52% 45% 55% / 55% 44% 56% 45%;border:3px solid #d4c18a;background:radial-gradient(ellipse at 35% 25%,#c3e48b 0 12%,#6fa65b 48%,#286449 100%);font-size:12px;box-shadow:0 4px 0 #063847,0 7px 12px #001827aa}
+.world-map-node:after{width:8px;height:8px;right:3px;top:3px}
+.world-map-node.done{background:radial-gradient(ellipse at 35% 25%,#d6efa0,#36a66b 70%,#12604c)}
 </style>
 </head>
 <body>
