@@ -142,10 +142,17 @@
 .world-map-sub{margin:0;color:#b9d1df;font-size:12px}
 .world-map-layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:10px;min-height:0;flex:1}
 .world-map-ocean{position:relative;min-height:0;overflow:hidden;border:1px solid #5bb5ce66;border-radius:18px;background-color:#07506c;background-image:radial-gradient(ellipse at 15% 20%,#14718a 0,transparent 38%),radial-gradient(ellipse at 78% 76%,#0d6b7c 0,transparent 42%),repeating-linear-gradient(12deg,transparent 0 38px,#9bd9e622 39px 40px,transparent 41px 78px);box-shadow:inset 0 0 55px #001827}
-.world-map-land{position:absolute;left:50%;top:50%;width:100%;height:100%;transform:translate(-50%,-50%);pointer-events:none}
-.world-map-land:before,.world-map-land:after{content:"";position:absolute;background:radial-gradient(ellipse at 35% 30%,#8ebd68,#477c4d 62%,#245b48);border:5px solid #b8a77a;box-shadow:0 0 0 3px #e4d5a044,0 10px 22px #001a2c88;opacity:.52}
-.world-map-land:before{width:24%;height:24%;left:9%;top:14%;border-radius:55% 45% 62% 38% / 44% 58% 42% 56%;transform:rotate(-18deg)}
-.world-map-land:after{width:31%;height:27%;right:8%;bottom:10%;border-radius:42% 58% 40% 60% / 57% 43% 57% 43%;transform:rotate(22deg)}
+.world-map-land{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.world-map-continent{position:absolute;opacity:.52;background:radial-gradient(ellipse at 35% 28%,#b6d68a 0 12%,#79a963 34%,#477c4d 68%,#245b48 100%);border:5px solid #c4b184;box-shadow:0 0 0 3px #e4d5a044,0 10px 22px #001a2c88}
+.world-map-continent.c1{width:25%;height:26%;left:4%;top:13%;border-radius:55% 45% 62% 38% / 44% 58% 42% 56%;transform:rotate(-18deg)}
+.world-map-continent.c2{width:27%;height:23%;left:31%;top:5%;border-radius:42% 58% 40% 60% / 57% 43% 57% 43%;transform:rotate(12deg)}
+.world-map-continent.c3{width:25%;height:28%;right:3%;top:14%;border-radius:48% 52% 61% 39% / 53% 38% 62% 47%;transform:rotate(22deg)}
+.world-map-continent.c4{width:29%;height:25%;left:16%;bottom:7%;border-radius:60% 40% 45% 55% / 42% 58% 42% 58%;transform:rotate(9deg)}
+.world-map-continent.c5{width:25%;height:22%;right:5%;bottom:6%;border-radius:42% 58% 40% 60% / 57% 43% 57% 43%;transform:rotate(-16deg)}
+.world-map-node{width:clamp(34px,4.2vw,54px);height:clamp(29px,3.5vw,44px);border-radius:48% 52% 45% 55% / 55% 44% 56% 45%;border:3px solid #d4c18a;background:radial-gradient(ellipse at 35% 25%,#c3e48b 0 12%,#6fa65b 48%,#286449 100%);font-size:12px;box-shadow:0 4px 0 #063847,0 7px 12px #001827aa}
+.world-map-node:after{width:8px;height:8px;right:3px;top:3px}
+.world-map-node.done{background:radial-gradient(ellipse at 35% 25%,#d6efa0,#36a66b 70%,#12604c)}
+.world-map-ocean{background-color:#07506c;background-image:radial-gradient(ellipse at 15% 20%,#14718a 0,transparent 38%),radial-gradient(ellipse at 78% 76%,#0d6b7c 0,transparent 42%),repeating-linear-gradient(12deg,transparent 0 38px,#9bd9e622 39px 40px,transparent 41px 78px),radial-gradient(ellipse at 50% 50%,#0b7890 0,#06435f 80%)}
 .world-map-routes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55}
 .world-map-routes path{fill:none;stroke:#e9d28a;stroke-width:1.4;stroke-dasharray:5 6}
 .world-map-node{position:absolute;transform:translate(-50%,-50%);width:clamp(27px,3.2vw,42px);height:clamp(27px,3.2vw,42px);border-radius:48% 52% 45% 55%;border:2px solid #d4e7c3;background:radial-gradient(circle at 35% 25%,#b8d77c,#4d9853 68%,#24634d);color:#fff;font-size:11px;font-weight:900;text-shadow:0 1px 3px #102;box-shadow:0 3px 0 #063847,0 5px 9px #001827aa;cursor:pointer;padding:0;z-index:2}
@@ -866,7 +873,7 @@ function openIslandMap(selectedLevel=levelNum){
   }).join('');
   const routeSvg='<svg class="world-map-routes" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path d="M150 145 C245 70 280 100 350 110 S500 170 580 168 S760 100 820 132 S650 390 520 438"/><path d="M150 145 C100 260 230 310 350 270 S500 170 580 168"/><path d="M350 110 C420 250 420 360 520 438 S700 450 820 132"/><path d="M580 168 C700 250 690 330 520 438"/></svg>';
   const regions='<span class="world-map-region-label" style="left:7%;top:7%">Western Isles</span><span class="world-map-region-label" style="left:28%;top:5%">Northern Reach</span><span class="world-map-region-label" style="left:66%;top:8%">Eastern Crown</span><span class="world-map-region-label" style="left:40%;top:88%">Southern Expanse</span>';
-  openModal('<div class="world-map-modal"><div class="world-map-head"><div><h2>WORLD MAP • THE LOST KINGDOM</h2><p class="world-map-sub">All 50 islands • Tap an island to inspect its monster forces.</p></div><button class="btn secondary world-map-back" id="world-map-back">← BACK</button></div><div class="world-map-layout"><div class="world-map-ocean"><div class="world-map-land"></div>'+routeSvg+regions+nodes+'</div><aside class="world-map-detail" id="world-map-detail"></aside></div></div>');
+  openModal('<div class="world-map-modal"><div class="world-map-head"><div><h2>WORLD MAP • THE LOST KINGDOM</h2><p class="world-map-sub">All 50 islands • Tap an island to inspect its monster forces.</p></div><button class="btn secondary world-map-back" id="world-map-back">← BACK</button></div><div class="world-map-layout"><div class="world-map-ocean"><div class="world-map-land"><i class="world-map-continent c1"></i><i class="world-map-continent c2"></i><i class="world-map-continent c3"></i><i class="world-map-continent c4"></i><i class="world-map-continent c5"></i></div>'+routeSvg+regions+nodes+'</div><aside class="world-map-detail" id="world-map-detail"></aside></div></div>');
   modalContent.closest('.modal').classList.add('world-map-modal');
   const renderDetail=()=>{
     const threat=islandThreatInfo(selected),live=selected===levelNum?enemies.filter(e=>e.hp>0):null;
@@ -1087,6 +1094,13 @@ window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'S
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
 let dragging = false, lastX = 0, touchMovePointerId = null, moveTarget = null;
+let cameraZoom = 24;
+const activeTouchPointers = new Map();
+let pinchStartDistance = 0, pinchStartZoom = cameraZoom;
+function touchPairDistance(){
+  const pts=[...activeTouchPointers.values()];
+  return pts.length<2?0:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+}
 let touchStartX = 0, touchStartY = 0, touchSteeringEnabled = false;
 const touchSteer = { x: 0, z: 0 };
 const moveRaycaster = new THREE.Raycaster();
@@ -1119,6 +1133,18 @@ function setTouchMoveTarget(e) {
 
 canvas.addEventListener('pointerdown', e => {
   if (!playing || paused) return;
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+    activeTouchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if (activeTouchPointers.size === 2) {
+      pinchStartDistance = Math.max(1,touchPairDistance());
+      pinchStartZoom = cameraZoom;
+      touchMovePointerId = null; touchSteer.x = touchSteer.z = 0; touchSteeringEnabled = false;
+      moveTarget = null; pState.autoTarget = null;
+      if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+      e.preventDefault(); return;
+    }
+    if (activeTouchPointers.size > 2) { e.preventDefault(); return; }
+  }
   const rect = canvas.getBoundingClientRect(); movePointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; movePointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1; moveRaycaster.setFromCamera(movePointer, camera);
   const hit = moveRaycaster.intersectObjects(worldGroup.children, true).find(h => { let o = h.object; while (o && o !== worldGroup) { if (o.userData && o.userData.actionTarget) return true; o = o.parent; } return false; });
   if (hit) { let o = hit.object; while (o && o !== worldGroup && !(o.userData && o.userData.actionTarget)) o = o.parent; const actionTarget = o && o.userData.actionTarget; if (actionTarget && actionTarget.ref) { pState.autoTarget = actionTarget; pState.autoActionCooldown = 0; moveTarget = null; if (e.pointerType === 'touch' || e.pointerType === 'pen') { touchMovePointerId = e.pointerId; touchSteeringEnabled = false; touchSteer.x = touchSteer.z = 0; if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } return; } }
@@ -1133,8 +1159,11 @@ canvas.addEventListener('pointerdown', e => {
   } else { dragging = true; lastX = e.clientX; }
 });
 function endTouchMove(e) {
-  if (e.pointerId !== touchMovePointerId) return;
-  touchMovePointerId = null; touchSteer.x = touchSteer.z = 0; touchSteeringEnabled = false;
+  activeTouchPointers.delete(e.pointerId);
+  if (e.pointerId === touchMovePointerId) {
+    touchMovePointerId = null; touchSteer.x = touchSteer.z = 0; touchSteeringEnabled = false;
+  }
+  if (activeTouchPointers.size < 2) pinchStartDistance = 0;
 }
 window.addEventListener('pointerup', e => {
   endTouchMove(e);
@@ -1145,6 +1174,12 @@ window.addEventListener('pointercancel', e => {
   dragging = false;
 });
 window.addEventListener('pointermove', e => {
+  if (activeTouchPointers.has(e.pointerId)) activeTouchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if (activeTouchPointers.size >= 2 && playing && !paused) {
+    const distance=touchPairDistance();
+    if(pinchStartDistance>0 && distance>0) cameraZoom=THREE.MathUtils.clamp(pinchStartZoom*pinchStartDistance/distance,12,42);
+    e.preventDefault(); return;
+  }
   if (e.pointerId === touchMovePointerId && playing && !paused && (e.pointerType === 'touch' || e.pointerType === 'pen')) {
     // Keep moving toward the latest finger position instead of switching to a
     // temporary steering vector that gets cleared on pointer release.
@@ -1454,8 +1489,9 @@ function animate(now) {
   // Angled top-down strategy view: keep the hero centered while showing
   // more of the island, buildings, fighters, and approaching enemies.
   // Horizontal camera rotation remains controlled by the existing drag input.
-  const camOffset = 10.5;
-  const camHeight = 24;
+  const zoomScale = cameraZoom / 24;
+  const camOffset = 10.5 * zoomScale;
+  const camHeight = cameraZoom;
   camera.position.lerp(new THREE.Vector3(
     player.position.x + Math.sin(pState.camYaw) * camOffset,
     player.position.y + camHeight,
