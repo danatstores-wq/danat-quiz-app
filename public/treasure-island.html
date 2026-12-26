@@ -818,10 +818,24 @@ function createKingdomBuilding(type,x,z,constructing=false) {
     const post=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,2.2,8),wood);post.position.set(2.2,2.45,3.25);root.add(post);
     const banner=new THREE.Mesh(new THREE.BoxGeometry(.95,1.25,.08),new THREE.MeshStandardMaterial({color:0x9f2438}));banner.position.set(-2.2,3.2,2.95);root.add(banner);
   }else if(type==='farm'){
-    const soil=new THREE.MeshStandardMaterial({color:0x79502d,roughness:1}),crop=new THREE.MeshStandardMaterial({color:0x69b84b,roughness:.9}),golden=new THREE.MeshStandardMaterial({color:0xd7b54a,roughness:.8});
-    for(let row=0;row<3;row++){const bed=new THREE.Mesh(new THREE.BoxGeometry(8,.18,1.45),soil);bed.position.set(0,.12,-2.2+row*2);root.add(bed);for(let col=0;col<5;col++){const plant=new THREE.Mesh(new THREE.BoxGeometry(.62,.72,.62),row===2?golden:crop);plant.position.set(-3.1+col*1.55,.55,-2.2+row*2);plant.castShadow=true;root.add(plant);}}
-    for(const xSide of [-4.5,4.5]){const fence=new THREE.Mesh(new THREE.BoxGeometry(.18,.8,7.5),wood);fence.position.set(xSide,.42,0);root.add(fence);}
-    const sign=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.1,.16),gold);sign.position.set(0,1.25,4.15);root.add(sign);
+    const soil=new THREE.MeshStandardMaterial({color:0x79502d,roughness:1}),stem=new THREE.MeshStandardMaterial({color:0x477d32,roughness:.9}),leaf=new THREE.MeshStandardMaterial({color:0x63a943,roughness:.9}),leafLight=new THREE.MeshStandardMaterial({color:0x8bc34a,roughness:.9}),grain=new THREE.MeshStandardMaterial({color:0xd6ad42,roughness:.85});
+    // Four cultivated furrows with individual stalks, long leaves and visible grain heads.
+    for(let row=0;row<4;row++){
+      const z=-3.05+row*1.95;
+      const bed=new THREE.Mesh(new THREE.BoxGeometry(8.6,.16,1.18),soil);bed.position.set(0,.1,z);root.add(bed);
+      for(let col=0;col<9;col++){
+        const x=-3.65+col*.91, height=1.05+((row+col)%3)*.13;
+        const stalk=new THREE.Mesh(new THREE.CylinderGeometry(.045,.075,height,7),stem);stalk.position.set(x,.18+height/2,z);root.add(stalk);
+        for(let side=-1;side<=1;side+=2){
+          const blade=new THREE.Mesh(new THREE.ConeGeometry(.16,.9,5),side===1?leaf:leafLight);
+          blade.position.set(x+side*.2,.48+height*.38,z+(side*.12));blade.rotation.z=side===1?-0.72:0.72;blade.rotation.x=side*.18;blade.scale.set(.65,1,.42);root.add(blade);
+        }
+        const head=new THREE.Mesh(new THREE.ConeGeometry(.14,.62,7),grain);head.position.set(x,.22+height+.16,z);head.rotation.z=.06;root.add(head);
+        for(let k=0;k<4;k++){const seed=new THREE.Mesh(new THREE.SphereGeometry(.075,6,5),grain);seed.position.set(x+(k%2?-.1:.1),.35+height+(k-1.5)*.13,z+(k%2?.06:-.06));root.add(seed);}
+      }
+    }
+    for(const xSide of [-4.65,4.65]){const fence=new THREE.Mesh(new THREE.BoxGeometry(.18,.8,8.2),wood);fence.position.set(xSide,.42,0);root.add(fence);}
+    const sign=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.1,.16),gold);sign.position.set(0,1.25,4.55);root.add(sign);
   }else if(type==='harbor'){
     const dockMat=new THREE.MeshStandardMaterial({color:0x80512e,roughness:.9});
     for(let i=0;i<7;i++){const plank=new THREE.Mesh(new THREE.BoxGeometry(2.2,.22,1.15),dockMat);plank.position.set(0,.18,2+i*1.15);root.add(plank);}
@@ -1334,7 +1348,7 @@ function performTargetAction(target) {
   attackMotion = 0.42;
   if (target.kind === 'tree') {
     ref.hits++; ref.group.rotation.z = -0.045 * ref.hits;
-    if (ref.hits >= 3) { ref.felled = true; ref.fallProgress = 1; ref.r = 0; ref.group.visible = false; ref.stump.visible = true; save.wood = (save.wood || 0) + 5; save.choppedTrees = [...new Set([...(save.choppedTrees || []), `${levelNum}:${Math.round(ref.x)}:${Math.round(ref.z)}`])]; persistSave(); updateHUD(); showToast('Tree cleared! +5 wood — no branches left behind.'); audio.coin(); } else { showToast(`Chopping tree: ${ref.hits}/3`); audio.hit(); }
+    if (ref.hits >= 3) { ref.felled = true; ref.fallProgress = 1; ref.r = 0; ref.group.visible = false; ref.group.traverse(part => { part.visible = false; }); if (ref.stump) ref.stump.visible = false; save.wood = (save.wood || 0) + 5; save.choppedTrees = [...new Set([...(save.choppedTrees || []), `${levelNum}:${Math.round(ref.x)}:${Math.round(ref.z)}`])]; persistSave(); updateHUD(); showToast('Tree cleared! +5 wood — no branches left behind.'); audio.coin(); } else { showToast(`Chopping tree: ${ref.hits}/3`); audio.hit(); }
   } else if (target.kind === 'rock') {
     ref.hits++; ref.mesh.scale.multiplyScalar(0.88); ref.mesh.rotation.z += 0.16;
     if (ref.hits >= 3) { ref.broken = true; ref.group.visible = false; save.stones = (save.stones || 0) + 2; persistSave(); updateHUD(); showToast('Stone deposit broken! +2 stones'); audio.coin(); } else { showToast(`Breaking stone: ${ref.hits}/3`); audio.hit(); }
@@ -1370,8 +1384,8 @@ function tryCombatAction() {
     targetTree.group.rotation.z = -0.045 * targetTree.hits;
     showToast(`Chopping tree: ${targetTree.hits}/3`);
     if (targetTree.hits >= 3) {
-      targetTree.felled = true; targetTree.fallProgress = 0; targetTree.r = 0; targetTree.stump.visible = true;
-      save.wood = (save.wood || 0) + 3; save.choppedTrees = [...new Set([...(save.choppedTrees || []), `${levelNum}:${Math.round(targetTree.x)}:${Math.round(targetTree.z)}`])];
+      targetTree.felled = true; targetTree.fallProgress = 1; targetTree.r = 0; targetTree.group.visible = false; targetTree.group.traverse(part => { part.visible = false; }); if (targetTree.stump) targetTree.stump.visible = false;
+      save.wood = (save.wood || 0) + 5; save.choppedTrees = [...new Set([...(save.choppedTrees || []), `${levelNum}:${Math.round(targetTree.x)}:${Math.round(targetTree.z)}`])];
       persistSave(); updateHUD(); showToast('Tree chopped! +3 wood'); audio.coin();
     } else audio.hit();
   } else {
@@ -1564,7 +1578,7 @@ function animate(now) {
     if (player.position.y <= 0) { player.position.y = 0; pState.velY = 0; pState.onGround = true; }
 
     for (const tree of trees) {
-      if (tree.felled) { tree.group.visible = false; tree.stump.visible = true; }
+      if (tree.felled) { tree.group.visible = false; tree.group.traverse(part => { part.visible = false; }); if (tree.stump) tree.stump.visible = false; }
     }
     for (const o of [...trees.filter(tree => !tree.felled), ...rocks.filter(rock => !rock.broken), ...obstacles]) {
       const dx = player.position.x - o.x, dz = player.position.z - o.z, d = Math.hypot(dx, dz), minD = o.r + 0.55;
