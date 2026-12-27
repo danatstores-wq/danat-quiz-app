@@ -951,7 +951,7 @@ function buildKingdomStructure(type,cost,x,z){
     return Math.hypot(x-b.x,z-b.z)>=footprint+other+1.5;
   });
   if(!clear){showToast('That spot is too close to another building. Choose a clear location.');return false;}
-  if(type==='harbor'&&(z<37||z>46||Math.abs(x)>27)){showToast('Harbors can only be placed on the beach. Choose another beach location.');return false;}
+  if(type==='harbor'){const beachDistance=Math.hypot(x,z);if(beachDistance<41.5||beachDistance>43.5){showToast('Choose any clear spot along the sandy shoreline around the island.');return false;}}
   if(type!=='harbor'&&(Math.hypot(x,z)>38||Math.abs(x)>35||Math.abs(z)>35)){showToast('Choose a location on the island grass, away from the beach edge.');return false;}
   save.wood-=cost.wood;save.stones-=cost.stones;save.coins-=cost.coins;
   if(type==='farm'&&!save.farmReadyAt)save.farmReadyAt={};
