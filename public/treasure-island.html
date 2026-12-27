@@ -855,11 +855,14 @@ function createKingdomFighter(x,z,index,role='knight'){
 }
 function restoreKingdomForLevel(){
   const list=kingdomSaveList();for(const b of list){const mesh=createKingdomBuilding(b.type,b.x,b.z,false);const level=Math.max(1,Math.min(7,Number(b.level)||1));mesh.scale.setScalar(1+(level-1)*.055);kingdomBuildings.push({...b,level,mesh,hp:Number(b.hp)||100,maxHp:100+(level-1)*60});}
-  const barracks=kingdomBuildings.find(b=>b.type==='training'||b.type==='barracks'),count=Number(save.fightersByLevel[String(levelNum)]||0);
-  const archers=Number(save.archersByLevel?.[String(levelNum)]||0),cavalry=Number(save.cavalryByLevel?.[String(levelNum)]||0),spawn=barracks||{x:0,z:20};
-  for(let i=0;i<Math.max(0,count-archers-cavalry);i++)createKingdomFighter(spawn.x,spawn.z,i,'knight');
-  for(let i=0;i<archers;i++)createKingdomFighter(spawn.x,spawn.z,count+i,'archer');
-  for(let i=0;i<cavalry;i++)createKingdomFighter(spawn.x,spawn.z,count+archers+i,'cavalry');
+  const barracks=kingdomBuildings.find(b=>b.type==='training'||b.type==='barracks'),count=Math.max(0,Number(save.fightersByLevel[String(levelNum)]||0));
+  const archers=Math.min(count,Math.max(0,Number(save.archersByLevel?.[String(levelNum)]||0))),cavalry=Math.min(count-archers,Math.max(0,Number(save.cavalryByLevel?.[String(levelNum)]||0))),knights=Math.max(0,count-archers-cavalry),spawn=barracks||{x:0,z:20};
+  // Use one continuous formation index across all troop roles so restored soldiers
+  // occupy distinct positions and match the positions used when recruiting.
+  let formationIndex=0;
+  for(let i=0;i<knights;i++)createKingdomFighter(spawn.x,spawn.z,formationIndex++,'knight');
+  for(let i=0;i<archers;i++)createKingdomFighter(spawn.x,spawn.z,formationIndex++,'archer');
+  for(let i=0;i<cavalry;i++)createKingdomFighter(spawn.x,spawn.z,formationIndex++,'cavalry');
 }
 function kingdomPopulation(){return Number(save.fightersByLevel?.[String(levelNum)]||0);}
 function kingdomPopulationCap(){const list=kingdomSaveList();return 5+list.filter(b=>b.type==='house').reduce((n,b)=>n+5*Math.max(1,Number(b.level)||1),0)+(list.some(b=>b.type==='castle')?15*Math.max(1,Number(list.find(b=>b.type==='castle').level)||1):0)+(list.some(b=>b.type==='barracks')?4:0)+(list.some(b=>b.type==='training')?3:0);}
