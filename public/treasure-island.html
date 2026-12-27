@@ -648,21 +648,13 @@ async function loadKnightHero(token) {
     const gltf = await heroLoader.loadAsync('./images/treasure-island/animatedKnightInPlateArmour.glb');
     if (token !== heroLoadToken) return;
     const model = gltf.scene;
+    // Preserve the source knight's original materials and texture maps.
+    // Previously every mesh was forcibly recoloured silver and its textures removed,
+    // which made the playable hero ignore the supplied model appearance.
     model.traverse(o => {
       if (o.isMesh) {
-        o.castShadow=true; o.receiveShadow=true;
-        const silverize = m => {
-          const mat = m.clone();
-          mat.color.set(0xc7ced8);
-          mat.map = null;
-          mat.metalness = 0.78;
-          mat.roughness = 0.3;
-          mat.emissive = new THREE.Color(0x101820);
-          mat.emissiveIntensity = 0.12;
-          mat.needsUpdate = true;
-          return mat;
-        };
-        o.material = Array.isArray(o.material) ? o.material.map(silverize) : silverize(o.material);
+        o.castShadow = true;
+        o.receiveShadow = true;
       }
     });
     const bounds = new THREE.Box3().setFromObject(model);
