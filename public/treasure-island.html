@@ -1042,7 +1042,7 @@ function updateKingdomTradeRoutes(dt){
 function updateFarmGrowthVisuals(){
   for(const farm of kingdomBuildings.filter(b=>b.type==='farm'&&b.mesh?.visible&&!b.destroyed)){
     const parts=farm.mesh.userData?.farmCropParts;if(!parts?.length)continue;
-    const readyAt=Number(save.farmReadyAt?.[farmTimerKey(farm)]||0),remaining=Math.max(0,readyAt-Date.now()),progress=readyAt?THREE.MathUtils.clamp(1-remaining/180000,0,1):1;
+    const farmCount=kingdomSaveList().filter(b=>b.type==='farm').length,readyAt=Number(save.farmReadyAt?.[farmTimerKey(farm)]||(farmCount===1?save.farmReadyAt?.[String(levelNum)]:0)||0),remaining=Math.max(0,readyAt-Date.now()),progress=readyAt?THREE.MathUtils.clamp(1-remaining/180000,0,1):1;
     const growth=.08+.92*progress;
     for(const part of parts){part.mesh.scale.y=part.baseScaleY*growth;part.mesh.position.y=.18+(part.baseY-.18)*growth;}
   }
