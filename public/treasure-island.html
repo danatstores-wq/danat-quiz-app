@@ -1495,7 +1495,7 @@ function tryCombatAction() {
     if (targetTree.hits >= 3) {
       targetTree.felled = true; targetTree.fallProgress = 1; targetTree.r = 0; targetTree.group.visible = false; targetTree.group.traverse(part => { part.visible = false; }); if (targetTree.stump) targetTree.stump.visible = false;
       save.wood = (save.wood || 0) + 5; save.choppedTrees = [...new Set([...(save.choppedTrees || []), `${levelNum}:${Math.round(targetTree.x)}:${Math.round(targetTree.z)}`])];
-      persistSave(); updateHUD(); showToast('Tree chopped! +3 wood'); audio.coin();
+      persistSave(); updateHUD(); showToast('Tree chopped! +5 wood'); audio.coin();
     } else audio.hit();
   } else {
     targetEnemy.hp -= 2; targetEnemy.mesh.scale.setScalar(0.88);
