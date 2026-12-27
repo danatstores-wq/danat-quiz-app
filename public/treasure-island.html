@@ -913,15 +913,43 @@ function upgradeKingdomBuilding(index){
   persistSave();updateHUD();audio.coin();showToast(record.type+' upgraded to level '+record.level+'!');openKingdomMenu();
 }
 function buildKingdomStructure(type,cost){
-  const list=kingdomSaveList();if(!['house','wall','defense_tower','farm'].includes(type)&&list.some(b=>b.type===type)){showToast('Only one '+cost.label+' can be built on each island.');return;}
+  const list=kingdomSaveList();
+  if(!['house','wall','defense_tower','farm'].includes(type)&&list.some(b=>b.type===type)){showToast('Only one '+cost.label+' can be built on each island.');return;}
+  // Recheck affordability at the point of purchase so repeated taps can never create negative balances.
+  if((save.wood||0)<cost.wood||(save.stones||0)<cost.stones||(save.coins||0)<cost.coins){showToast('Not enough resources to build '+cost.label+'.');return;}
+  let x=0,z=0;
+  if(type==='harbor'){
+    // The harbor is intentionally placed on the sandy south shoreline.
+    x=0;z=42.2;
+  }else{
+    // Place each structure in a free plot around the hero. A golden-angle search avoids
+    // stacking repeated houses, farms, towers and wall sections at the same coordinates.
+    const footprint={castle:6,house:4,barracks:4,training:5,farm:5,defense_tower:3,wall:5}[type]||4;
+    const existing=list.filter(b=>b.type!=='harbor');
+    const baseAngle=player.rotation.y;
+    let found=false;
+    for(let slot=0;slot<180&&!found;slot++){
+      const ring=Math.floor(slot/12),radius=Math.min(34,11+ring*3.1);
+      const angle=baseAngle+slot*2.399963229728653;
+      const candidateX=THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*radius,-35,35);
+      const candidateZ=THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*radius,-35,35);
+      if(Math.hypot(candidateX,candidateZ)>38)continue;
+      const clear=existing.every(b=>{
+        const otherFootprint=({castle:6,house:4,barracks:4,training:5,farm:5,defense_tower:3,wall:5}[b.type]||4);
+        return Math.hypot(candidateX-b.x,candidateZ-b.z)>=footprint+otherFootprint+1.5;
+      });
+      if(clear){x=candidateX;z=candidateZ;found=true;}
+    }
+    if(!found){showToast('No free building plot remains on this island.');return;}
+  }
   save.wood-=cost.wood;save.stones-=cost.stones;save.coins-=cost.coins;
   if(type==='farm'&&!save.farmReadyAt)save.farmReadyAt={};
-  const angle=player.rotation.y,farmIndex=list.filter(b=>b.type==='farm').length;
-  // The harbor is reserved for the sandy south beach; separate farm plots are spread around the island instead of stacking.
-  const farmOffsetX=type==='farm'?Math.cos(farmIndex*2.4)*13:0,farmOffsetZ=type==='farm'?Math.sin(farmIndex*2.4)*13:0;
-  const x=type==='harbor'?0:THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*(type==='wall'?9:11)+farmOffsetX,-37,37);
-  const z=type==='harbor'?42.2:THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*(type==='wall'?9:11)+farmOffsetZ,-37,37);
-  const record={type,x,z,level:1,hp:100};list.push(record);if(type==='farm')save.farmReadyAt[String(levelNum)+':'+Math.round(x)+':'+Math.round(z)]=Date.now()+180000;const mesh=createKingdomBuilding(type,x,z,true);kingdomBuildings.push({...record,mesh,hp:100,maxHp:100,level:1});persistSave();updateHUD();audio.coin();closeModal();showToast(cost.label+' construction started! Watch it rise piece by piece.');
+  const record={type,x,z,level:1,hp:100};list.push(record);
+  if(type==='farm')save.farmReadyAt[String(levelNum)+':'+Math.round(x)+':'+Math.round(z)]=Date.now()+180000;
+  const mesh=createKingdomBuilding(type,x,z,true);
+  kingdomBuildings.push({...record,mesh,hp:100,maxHp:100,level:1});
+  persistSave();updateHUD();audio.coin();closeModal();
+  showToast(cost.label+' construction started at a new plot. Watch it rise piece by piece.');
 }
 let monsterRaidClock=0, activeMonsterRaid=null;
 function createRaidShip(x,z){
