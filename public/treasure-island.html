@@ -799,7 +799,7 @@ function kingdomSaveList() {
   return save.kingdomByLevel[key];
 }
 function createKingdomBuilding(type,x,z,constructing=false) {
-  const root=new THREE.Group(), stone=new THREE.MeshStandardMaterial({color:type==='house'?0xc9a77b:0x858b94,roughness:.9}), dark=new THREE.MeshStandardMaterial({color:0x4b5563}), wood=new THREE.MeshStandardMaterial({color:0x80512e}), roof=new THREE.MeshStandardMaterial({color:type==='house'?0x9f3d2d:0x374151});const gold=new THREE.MeshStandardMaterial({color:0xd6a52b,metalness:.45,roughness:.4});
+  const root=new THREE.Group();root.userData.farmCropParts=[];const stone=new THREE.MeshStandardMaterial({color:type==='house'?0xc9a77b:0x858b94,roughness:.9}), dark=new THREE.MeshStandardMaterial({color:0x4b5563}), wood=new THREE.MeshStandardMaterial({color:0x80512e}), roof=new THREE.MeshStandardMaterial({color:type==='house'?0x9f3d2d:0x374151});const gold=new THREE.MeshStandardMaterial({color:0xd6a52b,metalness:.45,roughness:.4});
   const box=(w,h,d,mat,px,py,pz)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(px,py,pz);m.castShadow=true;m.receiveShadow=true;root.add(m);};
   if(type==='house'){
     box(5,3.2,4.5,stone,0,1.6,0);const r=new THREE.Mesh(new THREE.ConeGeometry(3.65,2.5,4),roof);r.position.y=4.35;r.rotation.y=Math.PI/4;r.castShadow=true;root.add(r);box(1.05,1.8,.18,wood,0,.9,2.28);
@@ -825,13 +825,13 @@ function createKingdomBuilding(type,x,z,constructing=false) {
       const bed=new THREE.Mesh(new THREE.BoxGeometry(8.6,.16,1.18),soil);bed.position.set(0,.1,z);root.add(bed);
       for(let col=0;col<9;col++){
         const x=-3.65+col*.91, height=1.05+((row+col)%3)*.13;
-        const stalk=new THREE.Mesh(new THREE.CylinderGeometry(.045,.075,height,7),stem);stalk.position.set(x,.18+height/2,z);root.add(stalk);
+        const stalk=new THREE.Mesh(new THREE.CylinderGeometry(.045,.075,height,7),stem);stalk.position.set(x,.18+height/2,z);root.add(stalk);root.userData.farmCropParts.push({mesh:stalk,baseY:stalk.position.y,baseScaleY:stalk.scale.y});
         for(let side=-1;side<=1;side+=2){
           const blade=new THREE.Mesh(new THREE.ConeGeometry(.16,.9,5),side===1?leaf:leafLight);
-          blade.position.set(x+side*.2,.48+height*.38,z+(side*.12));blade.rotation.z=side===1?-0.72:0.72;blade.rotation.x=side*.18;blade.scale.set(.65,1,.42);root.add(blade);
+          blade.position.set(x+side*.2,.48+height*.38,z+(side*.12));blade.rotation.z=side===1?-0.72:0.72;blade.rotation.x=side*.18;blade.scale.set(.65,1,.42);root.add(blade);root.userData.farmCropParts.push({mesh:blade,baseY:blade.position.y,baseScaleY:blade.scale.y});
         }
-        const head=new THREE.Mesh(new THREE.ConeGeometry(.14,.62,7),grain);head.position.set(x,.22+height+.16,z);head.rotation.z=.06;root.add(head);
-        for(let k=0;k<4;k++){const seed=new THREE.Mesh(new THREE.SphereGeometry(.075,6,5),grain);seed.position.set(x+(k%2?-.1:.1),.35+height+(k-1.5)*.13,z+(k%2?.06:-.06));root.add(seed);}
+        const head=new THREE.Mesh(new THREE.ConeGeometry(.14,.62,7),grain);head.position.set(x,.22+height+.16,z);head.rotation.z=.06;root.add(head);root.userData.farmCropParts.push({mesh:head,baseY:head.position.y,baseScaleY:head.scale.y});
+        for(let k=0;k<4;k++){const seed=new THREE.Mesh(new THREE.SphereGeometry(.075,6,5),grain);seed.position.set(x+(k%2?-.1:.1),.35+height+(k-1.5)*.13,z+(k%2?.06:-.06));root.add(seed);root.userData.farmCropParts.push({mesh:seed,baseY:seed.position.y,baseScaleY:seed.scale.y});}
       }
     }
     for(const xSide of [-4.65,4.65]){const fence=new THREE.Mesh(new THREE.BoxGeometry(.18,.8,8.2),wood);fence.position.set(xSide,.42,0);root.add(fence);}
@@ -1039,6 +1039,15 @@ function updateKingdomTradeRoutes(dt){
     persistSave();updateHUD();showToast('Trade ship arrived from Island '+partner+'! +5 coins, +2 wood, +2 stone.');
   }
 }
+function updateFarmGrowthVisuals(){
+  for(const farm of kingdomBuildings.filter(b=>b.type==='farm'&&b.mesh?.visible&&!b.destroyed)){
+    const parts=farm.mesh.userData?.farmCropParts;if(!parts?.length)continue;
+    const readyAt=Number(save.farmReadyAt?.[farmTimerKey(farm)]||0),remaining=Math.max(0,readyAt-Date.now()),progress=readyAt?THREE.MathUtils.clamp(1-remaining/180000,0,1):1;
+    const growth=.08+.92*progress;
+    for(const part of parts){part.mesh.scale.y=part.baseScaleY*growth;part.mesh.position.y=.18+(part.baseY-.18)*growth;}
+  }
+}
+
 function updateKingdomConstruction(dt){
   for(let i=kingdomBuildAnimations.length-1;i>=0;i--){
     const a=kingdomBuildAnimations[i];a.elapsed+=dt;const p=Math.min(1,a.elapsed/a.duration);
@@ -1568,6 +1577,7 @@ function animate(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
   if (waterMesh) waterMesh.position.y = -0.8 + Math.sin(now * 0.0018) * 0.16;
   updateKingdomConstruction(dt);
+  updateFarmGrowthVisuals();
   if (playing && !paused) updateKingdomTradeRoutes(dt);
 
   if (playing && !paused) {
