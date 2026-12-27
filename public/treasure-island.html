@@ -1034,7 +1034,7 @@ function updateKingdomFighters(dt){
   for(const fighter of kingdomFighters){
     fighter.cooldown=Math.max(0,fighter.cooldown-dt);
     const pos=fighter.mesh.position;
-    const target=enemies.filter(e=>e.hp>0).sort((a,b)=>Math.hypot(a.mesh.position.x-pos.x,a.mesh.position.z-pos.z)-Math.hypot(b.mesh.position.x-pos.x,b.mesh.position.z-pos.z))[0];
+    const target=enemies.filter(e=>e.hp>0&&e.mesh?.visible).sort((a,b)=>Math.hypot(a.mesh.position.x-pos.x,a.mesh.position.z-pos.z)-Math.hypot(b.mesh.position.x-pos.x,b.mesh.position.z-pos.z))[0];
     if(!target){pos.x=THREE.MathUtils.damp(pos.x,fighter.ox,1.8,dt);pos.z=THREE.MathUtils.damp(pos.z,fighter.oz,1.8,dt);continue;}
     const dx=target.mesh.position.x-pos.x,dz=target.mesh.position.z-pos.z,dist=Math.hypot(dx,dz)||1;
     const range=fighter.role==='archer'?10:2.2,stop=fighter.role==='archer'?7:1.7;
