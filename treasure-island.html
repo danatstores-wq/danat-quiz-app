@@ -218,6 +218,21 @@
  .hud-label{font-size:8px}
 }
 
+
+/* Mobile scrolling for the two large kingdom screens: world map and construction. */
+#screen-modal .modal{touch-action:pan-y;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+#screen-modal .modal *{touch-action:pan-y}
+#screen-modal .modal.world-map-modal{overflow:hidden}
+#screen-modal .world-map-content{flex:1 0 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-bottom:18px}
+#screen-modal .world-map-layout{flex:0 0 auto}
+@media(max-width:700px){
+  #screen-modal .world-map-content{height:100%;max-height:100%;padding-bottom:24px}
+  #screen-modal .world-map-layout{min-height:700px;grid-template-rows:minmax(520px,1fr) auto}
+  #screen-modal .world-map-ocean{min-height:520px}
+  #screen-modal .world-map-detail{max-height:none;min-height:160px}
+  #screen-modal .modal:not(.world-map-modal){max-height:90dvh;overflow-y:auto;touch-action:pan-y;padding-bottom:22px}
+}
+
 </style>
 </head>
 <body>
