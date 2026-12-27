@@ -1017,7 +1017,7 @@ function updateMonsterRaids(dt){
             target.destroyed=true;target.mesh.visible=false;
             const list=kingdomSaveList(),idx=list.findIndex(b=>b.type===target.type&&Math.abs(b.x-target.x)<.1&&Math.abs(b.z-target.z)<.1);
             if(idx>=0)list.splice(idx,1);
-            if(target.type==='farm'&&save.farmReadyAt)delete save.farmReadyAt[String(levelNum)];
+            if(target.type==='farm'&&save.farmReadyAt){delete save.farmReadyAt[farmTimerKey(target)];delete save.farmReadyAt[String(levelNum)];}
             persistSave();updateHUD();showToast('Your '+target.type+' was destroyed!');
           }
         }
