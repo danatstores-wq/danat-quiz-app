@@ -533,7 +533,7 @@ scene.add(worldGroup);
 let playing = false, paused = false, levelNum = 1, hp = 150, maxHp = 150, stamina = 100, levelArtifacts = 0, levelArtifactsTotal = 3, altarSolved = false;
 const maxStamina = () => 100 + Math.min(3, Math.max(0, Number(save.shieldLevel) || 0)) * 25;
 let collectibles = [], enemies = [], npcs = [], altars = [], trees = [], rocks = [], obstacles = [], portal = null, waterMesh = null;
-let kingdomBuildings = [], kingdomFighters = [], kingdomBuildAnimations = [];
+let kingdomBuildings = [], kingdomFighters = [], kingdomBuildAnimations = [], pendingKingdomBuild = null;
 let bridge = null, bridgeBuilt = false, bridgeBuildTimer = 0;
 const enemyLoader = new GLTFLoader();
 const enemyAssetCache = new Map();
@@ -856,7 +856,7 @@ function createKingdomBuilding(type,x,z,constructing=false) {
     const sail=new THREE.Mesh(new THREE.PlaneGeometry(2.7,3.4),new THREE.MeshStandardMaterial({color:0xe9dfc6,side:THREE.DoubleSide,roughness:.9}));sail.position.set(0,3.5,8.4);root.add(sail);
     const flag=new THREE.Mesh(new THREE.BoxGeometry(.9,.5,.06),new THREE.MeshStandardMaterial({color:0x9f2438}));flag.position.set(0,5.85,8.4);root.add(flag);
   }
-  root.position.set(x,0,z);root.scale.setScalar(1);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});worldGroup.add(root);if(type==='farm'){root.userData.actionTarget={kind:'farm',ref:{type:'farm',x,z,mesh:root}};}if(constructing){const parts=root.children.slice();parts.forEach((part,i)=>{part.visible=i===0;});kingdomBuildAnimations.push({mesh:root,parts,elapsed:0,duration:3.2});}return root;
+  root.position.set(x,0,z);root.scale.setScalar(1);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});worldGroup.add(root);if(type==='farm'){root.userData.actionTarget={kind:'farm',ref:{type:'farm',x,z,mesh:root}};}if(type==='harbor'){root.userData.actionTarget={kind:'harbor',ref:{type:'harbor',x,z,mesh:root}};}if(constructing){const parts=root.children.slice();parts.forEach((part,i)=>{part.visible=i===0;});kingdomBuildAnimations.push({mesh:root,parts,elapsed:0,duration:3.2});}return root;
 }
 function createKingdomFighter(x,z,index,role='knight'){
   const root=new THREE.Group(),armor=new THREE.MeshStandardMaterial({color:role==='archer'?0x426b45:0x9ca3af,metalness:.55,roughness:.42}),dark=new THREE.MeshStandardMaterial({color:0x273449}),gold=new THREE.MeshStandardMaterial({color:0xd6a52b,metalness:.45});
@@ -878,6 +878,7 @@ function restoreKingdomForLevel(){
   for(let i=0;i<knights;i++)createKingdomFighter(spawn.x,spawn.z,formationIndex++,'knight');
   for(let i=0;i<archers;i++)createKingdomFighter(spawn.x,spawn.z,formationIndex++,'archer');
   for(let i=0;i<cavalry;i++)createKingdomFighter(spawn.x,spawn.z,formationIndex++,'cavalry');
+  const harbor=kingdomBuildings.find(b=>b.type==='harbor');const ships=Math.max(0,Number(save.shipsByLevel?.[String(levelNum)]||0));if(harbor)for(let i=0;i<ships;i++)createRaidShip(harbor.x+6+i*2,harbor.z+11);
 }
 function kingdomPopulation(){return Number(save.fightersByLevel?.[String(levelNum)]||0);}
 function kingdomPopulationCap(){const list=kingdomSaveList();return 5+list.filter(b=>b.type==='house').reduce((n,b)=>n+5*Math.max(1,Number(b.level)||1),0)+(list.some(b=>b.type==='castle')?15*Math.max(1,Number(list.find(b=>b.type==='castle').level)||1):0)+(list.some(b=>b.type==='barracks')?4:0)+(list.some(b=>b.type==='training')?3:0);}
@@ -898,7 +899,7 @@ function openKingdomMenu(){
   const farms=list.filter(b=>b.type==='farm');
   const html='<div class="world-map-head"><h2>Build Your Kingdom</h2><button class="btn secondary" id="kingdom-back">← BACK TO ISLAND</button></div><p class="hint-text">Construct homes and fortifications, grow food, recruit knights at the barracks, and unlock archers and cavalry at the training center.</p><div class="inv-grid">'+options.map(o=>{const c=kingdomCost(o[0]),ok=(save.wood||0)>=c.wood&&(save.stones||0)>=c.stones&&(save.coins||0)>=c.coins;return '<div class="inv-item"><strong>'+o[1]+'</strong><p class="hint-text">'+o[2]+'</p><button class="btn" data-build="'+o[0]+'" '+(ok?'':'disabled style="opacity:.45"')+'>Build</button></div>';}).join('')+'</div><div class="row"><span>Food blocks: '+(save.food||0)+'</span><span>Farm fields: '+farms.length+'</span></div>'+farms.map((field,i)=>{const key=farmTimerKey(field),readyAt=Number(save.farmReadyAt?.[key]||(farms.length===1?save.farmReadyAt?.[String(levelNum)]:0)||0),left=Math.max(0,readyAt-Date.now()),yieldBlocks=12+Math.max(0,(Number(field.level)||1)-1)*3;return '<div class="row"><span data-farm-status="'+i+'">Farm '+(i+1)+' • '+(left>0?'Growing • '+Math.ceil(left/1000)+' sec':'Ready to harvest')+'</span><button class="btn" data-harvest-farm="'+i+'" '+(left<=0?'':'disabled style="opacity:.45"')+'>Harvest • +'+yieldBlocks+' food</button></div>';}).join('')+'<div class="row"><span>Houses: '+list.filter(b=>b.type==='house').length+'</span><span>Castle: '+(list.some(b=>b.type==='castle')?'Built':'Not built')+'</span></div><div class="row"><span>Knights: '+knights+'</span><span>Archers: '+archers+'</span><span>Cavalry: '+cavalry+'</span><span>Barracks: '+(hasBarracks?'Built':'Not built')+'</span><span>Training: '+(hasTraining?'Built':'Not built')+'</span><span>Harbor: '+(list.some(b=>b.type==='harbor')?'Built':'Not built')+'</span></div><div class="row"><span>Army on island: '+kingdomPopulation()+' fighters</span><span>Population: '+kingdomPopulation()+' / '+kingdomPopulationCap()+'</span></div><div class="row"><span>Military research level: '+researchLevel+'/3</span><span>Improves troop damage by 20% per level.</span></div><div class="row"><span>Trade route: '+(tradeRouteActive?'ACTIVE':'INACTIVE')+'</span><span>'+(tradePartner?'Connected to Island '+tradePartner:'Conquer another island to trade')+'</span></div><div class="modal-footer"><button class="btn secondary" id="trade-route-toggle" '+(hasHarbor&&tradePartner?'':'disabled')+'>'+(tradeRouteActive?'Close Trade Route':'Establish Trade Route')+'</button><button class="btn secondary" id="research-military" '+(researchLevel>=3?'disabled':'')+'>Research Military • '+(60*(researchLevel+1))+' coins</button></div><h3 style="color:var(--gold);margin:14px 0 6px">Building upgrades</h3><div class="inv-grid">'+list.map((b,i)=>'<div class="inv-item"><strong>'+b.type.toUpperCase()+' • Lv '+Math.min(7,Number(b.level)||1)+'</strong><p class="hint-text">Maximum level 7 • stronger structure and durability.</p><button class="btn secondary" data-upgrade-building="'+i+'" '+((Number(b.level)||1)>=7?'disabled':'')+'>Upgrade • '+(30*(Number(b.level)||1))+' coins</button></div>').join('')+'</div><div class="modal-footer"><button class="btn secondary" id="kingdom-close">BACK TO ISLAND</button><button class="btn" id="recruit-knight" '+((hasBarracks||hasTraining)&&(save.coins||0)>=15&&(save.food||0)>=2&&kingdomPopulation()<kingdomPopulationCap()?'':'disabled style="opacity:.45"')+'>Train Knight • 15 coins + 2 food</button><button class="btn secondary" id="recruit-archer" '+(hasTraining&&(save.coins||0)>=20&&(save.food||0)>=2&&kingdomPopulation()<kingdomPopulationCap()?'':'disabled style="opacity:.45"')+'>Train Archer • 20 coins + 2 food</button><button class="btn secondary" id="recruit-cavalry" '+(hasTraining&&(save.coins||0)>=35&&(save.food||0)>=2&&kingdomPopulation()<kingdomPopulationCap()?'':'disabled style="opacity:.45"')+'>Train Cavalry • 35 coins + 2 food</button></div>';
   openModal(html);
-  modalContent.querySelectorAll('[data-build]').forEach(btn=>btn.onclick=()=>{const type=btn.dataset.build,c=kingdomCost(type);if((save.wood||0)<c.wood||(save.stones||0)<c.stones||(save.coins||0)<c.coins)return;buildKingdomStructure(type,c);});
+  modalContent.querySelectorAll('[data-build]').forEach(btn=>btn.onclick=()=>{const type=btn.dataset.build,c=kingdomCost(type);if((save.wood||0)<c.wood||(save.stones||0)<c.stones||(save.coins||0)<c.coins)return;beginKingdomPlacement(type,c);});
   modalContent.querySelectorAll('[data-upgrade-building]').forEach(btn=>btn.onclick=()=>upgradeKingdomBuilding(Number(btn.dataset.upgradeBuilding)));
   const tradeButton=document.getElementById('trade-route-toggle');
   tradeButton.onclick=()=>{if(!hasHarbor||!tradePartner){showToast('Build a harbor and conquer another island before opening a trade route.');return;}if(!save.tradeRoutesByLevel)save.tradeRoutesByLevel={};save.tradeRoutesByLevel[String(levelNum)]=!tradeRouteActive;if(!save.tradeRouteProgressByLevel)save.tradeRouteProgressByLevel={};save.tradeRouteProgressByLevel[String(levelNum)]=0;persistSave();showToast(save.tradeRoutesByLevel[String(levelNum)]?'Trade route established! Supplies arrive every minute.':'Trade route closed.');openKingdomMenu();};
@@ -930,45 +931,50 @@ function upgradeKingdomBuilding(index){
   if(live){live.level=record.level;live.maxHp=100+(record.level-1)*60;live.hp=record.hp;live.mesh.scale.setScalar(1+(record.level-1)*.055);}
   persistSave();updateHUD();audio.coin();showToast(record.type+' upgraded to level '+record.level+'!');openKingdomMenu();
 }
-function buildKingdomStructure(type,cost){
+function beginKingdomPlacement(type,cost){
+  pendingKingdomBuild={type,cost};
+  closeModal();paused=false;
+  showToast(type==='harbor'?'Choose a clear spot along the beach, then tap to place your harbor.':'Move the view and tap a clear spot on the island to place your '+cost.label+'. Tap CANCEL to stop.');
+  const old=document.getElementById('build-placement-cancel');if(old)old.remove();
+  const cancel=document.createElement('button');cancel.id='build-placement-cancel';cancel.className='btn secondary';cancel.textContent='CANCEL BUILD';cancel.style.cssText='position:absolute;z-index:30;left:50%;top:calc(env(safe-area-inset-top,0px) + 82px);transform:translateX(-50%);min-height:46px;background:#713b32;color:white';
+  document.body.appendChild(cancel);cancel.onclick=()=>{pendingKingdomBuild=null;cancel.remove();showToast('Building placement cancelled.');};
+}
+function cancelKingdomPlacement(){pendingKingdomBuild=null;document.getElementById('build-placement-cancel')?.remove();}
+function buildKingdomStructure(type,cost,x,z){
   const list=kingdomSaveList();
   if(!['house','wall','defense_tower','farm'].includes(type)&&list.some(b=>b.type===type)){showToast('Only one '+cost.label+' can be built on each island.');return;}
-  // Recheck affordability at the point of purchase so repeated taps can never create negative balances.
   if((save.wood||0)<cost.wood||(save.stones||0)<cost.stones||(save.coins||0)<cost.coins){showToast('Not enough resources to build '+cost.label+'.');return;}
-  let x=0,z=0;
-  if(type==='harbor'){
-    // The harbor is intentionally placed on the sandy south shoreline.
-    x=0;z=42.2;
-  }else{
-    // Place each structure in a free plot around the hero. A golden-angle search avoids
-    // stacking repeated houses, farms, towers and wall sections at the same coordinates.
-    const footprint={castle:6,house:4,barracks:4,training:5,farm:5,defense_tower:3,wall:5}[type]||4;
-    const existing=list.filter(b=>b.type!=='harbor');
-    const baseAngle=player.rotation.y;
-    let found=false;
-    for(let slot=0;slot<180&&!found;slot++){
-      const ring=Math.floor(slot/12),radius=Math.min(34,11+ring*3.1);
-      const angle=baseAngle+slot*2.399963229728653;
-      const candidateX=THREE.MathUtils.clamp(player.position.x+Math.sin(angle)*radius,-35,35);
-      const candidateZ=THREE.MathUtils.clamp(player.position.z+Math.cos(angle)*radius,-35,35);
-      if(Math.hypot(candidateX,candidateZ)>38)continue;
-      const clear=existing.every(b=>{
-        const otherFootprint=({castle:6,house:4,barracks:4,training:5,farm:5,defense_tower:3,wall:5}[b.type]||4);
-        return Math.hypot(candidateX-b.x,candidateZ-b.z)>=footprint+otherFootprint+1.5;
-      });
-      if(clear){x=candidateX;z=candidateZ;found=true;}
-    }
-    if(!found){showToast('No free building plot remains on this island.');return;}
-  }
+  const footprint={castle:6,house:4,barracks:4,training:5,farm:5,defense_tower:3,wall:5,harbor:5}[type]||4;
+  const existing=list;
+  const clear=existing.every(b=>{
+    const other=({castle:6,house:4,barracks:4,training:5,farm:5,defense_tower:3,wall:5,harbor:5}[b.type]||4);
+    return Math.hypot(x-b.x,z-b.z)>=footprint+other+1.5;
+  });
+  if(!clear){showToast('That spot is too close to another building. Choose a clear location.');return false;}
+  if(type==='harbor'&&(z<37||z>46||Math.abs(x)>27)){showToast('Harbors can only be placed on the beach. Choose another beach location.');return false;}
+  if(type!=='harbor'&&(Math.hypot(x,z)>38||Math.abs(x)>35||Math.abs(z)>35)){showToast('Choose a location on the island grass, away from the beach edge.');return false;}
   save.wood-=cost.wood;save.stones-=cost.stones;save.coins-=cost.coins;
   if(type==='farm'&&!save.farmReadyAt)save.farmReadyAt={};
   const record={type,x,z,level:1,hp:100};list.push(record);
   if(type==='farm')save.farmReadyAt[String(levelNum)+':'+Math.round(x)+':'+Math.round(z)]=Date.now()+180000;
   const mesh=createKingdomBuilding(type,x,z,true);
   kingdomBuildings.push({...record,mesh,hp:100,maxHp:100,level:1});
-  persistSave();updateHUD();audio.coin();closeModal();
-  showToast(cost.label+' construction started at a new plot. Watch it rise piece by piece.');
+  persistSave();updateHUD();audio.coin();showToast(cost.label+' construction started at your chosen location.');
+  return true;
 }
+function openHarborShipyard(harbor){
+  paused=true;
+  const count=Number(save.shipsByLevel?.[String(levelNum)]||0);
+  openModal('<h2>⚓ Harbor & Shipyard</h2><p class="hint-text">Build ships here to sail between conquered islands and expand your kingdom.</p><div class="row"><span>Ships built</span><strong>'+count+'</strong></div><div class="row"><span>Ship cost</span><strong>20 wood • 30 coins</strong></div><div class="modal-footer"><button class="btn secondary" id="shipyard-back">BACK TO ISLAND</button><button class="btn" id="shipyard-build" '+((save.wood||0)>=20&&(save.coins||0)>=30?'':'disabled')+'>BUILD SHIP</button></div>');
+  document.getElementById('shipyard-back').onclick=closeModal;
+  document.getElementById('shipyard-build').onclick=()=>{
+    if((save.wood||0)<20||(save.coins||0)<30){showToast('You need 20 wood and 30 coins to build a ship.');return;}
+    save.wood-=20;save.coins-=30;if(!save.shipsByLevel)save.shipsByLevel={};save.shipsByLevel[String(levelNum)]=Number(save.shipsByLevel[String(levelNum)]||0)+1;
+    const ship=createRaidShip(harbor.x+6,harbor.z+11);ship.traverse(o=>{if(o.isMesh&&o.material?.color)o.material=o.material.clone();});
+    persistSave();updateHUD();audio.coin();showToast('Ship built! Your fleet has '+save.shipsByLevel[String(levelNum)]+' ship(s).');openHarborShipyard(harbor);
+  };
+}
+
 let monsterRaidClock=0, activeMonsterRaid=null;
 function createRaidShip(x,z){
   const ship=new THREE.Group();
@@ -1139,7 +1145,7 @@ function openIslandMap(selectedLevel=levelNum){
     const dots=patrols.map(e=>'<i class="enemy-radar-dot '+e.type+'" style="left:'+Math.max(8,Math.min(92,50+e.x*1.55))+'%;top:'+Math.max(8,Math.min(92,50+e.z*1.55))+'%" title="'+e.type+'"></i>').join('');
     document.getElementById('world-map-detail').innerHTML='<h3>🏝️ Island '+selected+'</h3><p class="hint-text">'+WORLDS[threat.world].name+'</p><div class="island-enemy-radar">'+dots+'</div><div class="island-map-legend"><span>🔴 Orcs</span> <span>🟠 Boars</span></div><div class="threat"><span>👹 Orcs</span><strong>'+orcs+'</strong></div><div class="threat"><span>🐗 Wild boars</span><strong>'+boars+'</strong></div><div class="threat"><span>⚔️ Total monsters</span><strong>'+patrols.length+'</strong></div><div class="threat"><span>🧭 Status</span><strong>'+(selected===levelNum?'Your island':complete?'Conquered':'Monster-held')+'</strong></div><button class="btn" id="travel-to-island">Travel to Island '+selected+'</button>';
     document.querySelectorAll('[data-island]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.island)===selected));
-    document.getElementById('travel-to-island').onclick=()=>{const target=selected,unlocked=target===levelNum||complete||(target===Math.min(50,levelNum+1)&&(save.completedLevels||[]).includes(target-1));if(!unlocked){showToast('Conquer the previous island before sailing here.');return;}if(target!==levelNum){const hasHarbor=kingdomSaveList().some(b=>b.type==='harbor');if(!hasHarbor){showToast('Build a harbor and shipyard before sailing to another island.');return;}if((save.food||0)<5){showToast('You need 5 food blocks to provision the voyage.');return;}save.food-=5;persistSave();updateHUD();}screenModal.classList.add('hidden');modalContent.closest('.modal').classList.remove('world-map-modal');const sourceLevel=String(levelNum),targetLevel=String(target);const troopCount=Number(save.fightersByLevel?.[sourceLevel]||0),archerCount=Number(save.archersByLevel?.[sourceLevel]||0),cavalryCount=Number(save.cavalryByLevel?.[sourceLevel]||0);if(target!==levelNum){if(!save.fightersByLevel)save.fightersByLevel={};if(!save.archersByLevel)save.archersByLevel={};if(!save.cavalryByLevel)save.cavalryByLevel={};// Merge the sailing army into the destination garrison instead of overwriting troops already stationed there.
+    document.getElementById('travel-to-island').onclick=()=>{const target=selected,unlocked=target===levelNum||complete||(target===Math.min(50,levelNum+1)&&(save.completedLevels||[]).includes(target-1));if(!unlocked){showToast('Conquer the previous island before sailing here.');return;}if(target!==levelNum){const hasHarbor=kingdomSaveList().some(b=>b.type==='harbor');if(!hasHarbor){showToast('Build a harbor and shipyard before sailing to another island.');return;}if(Number(save.shipsByLevel?.[sourceLevel]||0)<1){showToast('Visit your harbor and build at least one ship before sailing.');return;}if((save.food||0)<5){showToast('You need 5 food blocks to provision the voyage.');return;}save.food-=5;persistSave();updateHUD();}screenModal.classList.add('hidden');modalContent.closest('.modal').classList.remove('world-map-modal');const sourceLevel=String(levelNum),targetLevel=String(target);const troopCount=Number(save.fightersByLevel?.[sourceLevel]||0),archerCount=Number(save.archersByLevel?.[sourceLevel]||0),cavalryCount=Number(save.cavalryByLevel?.[sourceLevel]||0);if(target!==levelNum){if(!save.fightersByLevel)save.fightersByLevel={};if(!save.archersByLevel)save.archersByLevel={};if(!save.cavalryByLevel)save.cavalryByLevel={};// Merge the sailing army into the destination garrison instead of overwriting troops already stationed there.
 save.fightersByLevel[targetLevel]=Math.max(0,Number(save.fightersByLevel[targetLevel])||0)+troopCount;save.archersByLevel[targetLevel]=Math.max(0,Number(save.archersByLevel[targetLevel])||0)+archerCount;save.cavalryByLevel[targetLevel]=Math.max(0,Number(save.cavalryByLevel[targetLevel])||0)+cavalryCount;save.fightersByLevel[sourceLevel]=0;save.archersByLevel[sourceLevel]=0;save.cavalryByLevel[sourceLevel]=0;persistSave();}openModal('<div style="text-align:center;padding:28px 12px"><div style="font-size:64px;animation:shipSail 1.4s ease-in-out infinite alternate">⛵</div><h2>Voyage to Island '+target+'</h2><p class="hint-text">Your ship is carrying '+troopCount+' soldiers, including '+archerCount+' archers and '+cavalryCount+' cavalry.</p><style>@keyframes shipSail{from{transform:translateX(-34px) rotate(-5deg)}to{transform:translateX(34px) rotate(5deg)}}</style></div>');setTimeout(()=>{if(save.selectedCharacter)startGame(target);else showCharacterSelect(target);},1500);};
   };
   document.querySelectorAll('[data-island]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.island);renderDetail();});
@@ -1392,7 +1398,15 @@ function setTouchMoveTarget(e) {
 }
 
 canvas.addEventListener('pointerdown', e => {
-  if (!playing || paused) return;
+  if (!playing) return;
+  if(pendingKingdomBuild){
+    e.preventDefault();
+    const rect=canvas.getBoundingClientRect();movePointer.x=((e.clientX-rect.left)/rect.width)*2-1;movePointer.y=-((e.clientY-rect.top)/rect.height)*2+1;moveRaycaster.setFromCamera(movePointer,camera);
+    const groundPoint=new THREE.Vector3();if(!moveRaycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),groundPoint)){showToast('Choose a visible ground location.');return;}
+    const {type,cost}=pendingKingdomBuild,x=THREE.MathUtils.clamp(groundPoint.x,-46,46),z=THREE.MathUtils.clamp(groundPoint.z,-46,46);
+    if(buildKingdomStructure(type,cost,x,z)){cancelKingdomPlacement();}return;
+  }
+  if(paused)return;
   if (e.pointerType === 'touch' || e.pointerType === 'pen') {
     activeTouchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if (activeTouchPointers.size === 2) {
@@ -1469,6 +1483,7 @@ function performTargetAction(target) {
   if (!target || !target.ref || attackMotion > 0.08) return;
   const ref = target.ref;
   if (target.kind === 'bridge') { pState.autoTarget = null; openBridgeModal(); return; }
+  if (target.kind === 'harbor') { pState.autoTarget=null;openHarborShipyard(ref);return; }
   if (target.kind === 'farm') { pState.autoTarget=null; harvestFarmCrop(ref); return; }
   const actionCost = target.kind === 'enemy' ? 10 : (target.kind === 'rock' ? 3 : 2);
   if (stamina < actionCost) { showToast('Rest for a moment to recover stamina.'); pState.autoTarget = null; return; }
