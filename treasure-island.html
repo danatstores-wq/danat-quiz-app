@@ -226,6 +226,29 @@
 #screen-modal .world-map-content{flex:1 0 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-bottom:18px}
 #screen-modal .world-map-layout{flex:0 0 auto}
 @media(max-width:700px){
+/* Keep navigation visible while long map/build panels scroll on mobile. */
+#screen-modal .world-map-content > .world-map-head{
+  position:sticky;top:0;z-index:20;flex:0 0 auto;
+  background:linear-gradient(180deg,#102d43 82%,rgba(16,45,67,.96));
+  padding:8px 6px;border-bottom:1px solid rgba(245,197,66,.24);
+}
+#screen-modal .modal > .world-map-head{
+  position:sticky;top:-22px;z-index:20;
+  margin:-22px -4px 8px;padding:18px 4px 10px;
+  background:var(--panel);border-bottom:1px solid rgba(245,197,66,.24);
+}
+.world-map-enemy-count{
+  position:absolute;right:-8px;top:-8px;min-width:17px;height:17px;
+  display:flex;align-items:center;justify-content:center;padding:0 4px;
+  border:1px solid #ffd1c2;border-radius:99px;background:#9f2633;
+  color:#fff;font-size:9px;font-weight:900;line-height:1;
+  box-shadow:0 2px 5px #001827aa;pointer-events:none;
+}
+.world-map-node.enemy-heavy .world-map-enemy-count{background:#6f1725;border-color:#ffd0a8}
+@media(max-width:700px){
+  #screen-modal .world-map-content > .world-map-head{padding:6px 3px}
+  #screen-modal .modal > .world-map-head{top:-22px;padding-top:16px}
+}
   #screen-modal .world-map-content{height:100%;max-height:100%;padding-bottom:24px}
   #screen-modal .world-map-layout{min-height:700px;grid-template-rows:minmax(520px,1fr) auto}
   #screen-modal .world-map-ocean{min-height:520px}
@@ -1131,7 +1154,7 @@ function openIslandMap(selectedLevel=levelNum){
     if((save.completedLevels||[]).includes(lv)||(save.islandConquests||[]).includes(lv))classes.push('done');
     if(lv===selected)classes.push('selected');
     if(threat.count>=6)classes.push('enemy-heavy');
-    return '<button type="button" class="'+classes.join(' ')+'" style="left:'+x+'%;top:'+y+'%" data-island="'+lv+'" aria-label="Island '+lv+', '+threat.count+' monsters" title="Island '+lv+'">'+lv+'</button>';
+    return '<button type="button" class="'+classes.join(' ')+'" style="left:'+x+'%;top:'+y+'%" data-island="'+lv+'" aria-label="Island '+lv+', '+threat.count+' monsters" title="Island '+lv+'">'+lv+'<span class="world-map-enemy-count" aria-hidden="true">'+threat.count+'</span></button>';
   }).join('');
   const routeSvg='<svg class="world-map-routes" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path d="M50 72 H950 M50 186 H950 M50 300 H950 M50 414 H950 M50 528 H950"/><path d="M50 72 C240 120 310 140 500 186 S760 250 950 300 M50 186 C260 230 330 260 500 300 S760 360 950 414 M50 300 C250 350 340 380 500 414 S760 470 950 528"/></svg>';
   const regions='<span class="world-map-region-label" style="left:7%;top:7%">Western Isles</span><span class="world-map-region-label" style="left:28%;top:5%">Northern Reach</span><span class="world-map-region-label" style="left:66%;top:8%">Eastern Crown</span><span class="world-map-region-label" style="left:40%;top:88%">Southern Expanse</span>';
@@ -1784,11 +1807,11 @@ function animate(now) {
     audio.stopMovement();
   }
 
-  // Angled top-down strategy view: keep the hero centered while showing
-  // more of the island, buildings, fighters, and approaching enemies.
-  // Horizontal camera rotation remains controlled by the existing drag input.
+  // Near-vertical top-down strategy view: keep the hero centered while
+  // revealing the island layout, buildings, fighters, and approaching enemies.
+  // A small horizontal offset preserves depth without returning to an angled chase camera.
   const zoomScale = cameraZoom / 24;
-  const camOffset = 10.5 * zoomScale;
+  const camOffset = 4.2 * zoomScale;
   const camHeight = cameraZoom;
   camera.position.lerp(new THREE.Vector3(
     player.position.x + Math.sin(pState.camYaw) * camOffset,
