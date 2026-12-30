@@ -1242,7 +1242,7 @@ function buildLevel(num) {
   const farRim = new THREE.Mesh(new THREE.TorusGeometry(29.2,0.65,8,56),beachMat); farRim.rotation.x=Math.PI/2;farRim.position.set(0,-0.08,-85);worldGroup.add(farRim);
   const farGrass=new THREE.Mesh(new THREE.CircleGeometry(25.2,56),new THREE.MeshStandardMaterial({color:0x4f963f,roughness:1}));farGrass.rotation.x=-Math.PI/2;farGrass.position.set(0,0.045,-85);farGrass.receiveShadow=true;worldGroup.add(farGrass);
 
-  for (let i = 0; i < 34 + worldIdx * 5; i++) {
+  for (let i = 0; i < 56 + worldIdx * 6; i++) {
     const angle = rand() * Math.PI * 2, dist = 16 + rand() * 29;
     const tx = Math.cos(angle) * dist, tz = Math.sin(angle) * dist;
     if (Math.abs(tx) < 5 && tz < -9) { i--; continue; }
@@ -1260,7 +1260,7 @@ function buildLevel(num) {
   }
 
   if(!Array.isArray(save.brokenRocks))save.brokenRocks=[];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 32 + worldIdx * 2; i++) {
     const a = rand() * Math.PI * 2, d = 10 + rand() * 33, rx = Math.cos(a) * d, rz = Math.sin(a) * d;
     const rock = new THREE.Group();
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x777d83, roughness: 0.94 });
