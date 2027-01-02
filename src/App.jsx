@@ -3,6 +3,7 @@ import { startNativeBanner, showRewardedAd } from './services/admob';
 import BubbleShooter from './BubbleShooter';
 import TreasureIsland from './TreasureIsland';
 import Backgammon from './Backgammon';
+import DesertStrike from './DesertStrike';
 import {
   ShieldCheck, Check, Tv, X, Settings, Clock, Lock,
   Play, BarChart2, Download, LogIn, UserPlus, LogOut, Coins, Volume2, VolumeX, Eye, EyeOff, Home, Gift, User
@@ -2138,6 +2139,18 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setActiveTab('desertStrike')}
+                  aria-label="Play Desert Strike 50"
+                  className="group relative aspect-square w-full rounded-2xl border-[4px] border-amber-300 bg-gradient-to-br from-yellow-200 via-amber-500 to-yellow-700 p-[3px] shadow-[0_0_0_2px_rgba(120,75,12,0.9),0_0_24px_rgba(251,191,36,0.55)] transition duration-200 hover:-translate-y-1 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200"
+                >
+                  <span className="flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[10px] bg-gradient-to-br from-[#c87539] via-[#5d2d35] to-[#1b1830] px-2 text-center">
+                    <span className="text-4xl" aria-hidden="true">✈️</span>
+                    <span className="mt-2 text-sm font-black tracking-wide text-amber-100">DESERT STRIKE</span>
+                    <span className="text-[10px] font-bold text-amber-200">50 LEVELS</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setActiveTab('treasureIsland')}
                   aria-label="Play Treasure Island 3D"
                   className="group relative aspect-square w-full rounded-2xl border-[4px] border-amber-300 bg-gradient-to-br from-yellow-200 via-amber-500 to-yellow-700 p-[3px] shadow-[0_0_0_2px_rgba(120,75,12,0.9),0_0_24px_rgba(251,191,36,0.55)] transition duration-200 hover:-translate-y-1 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200"
@@ -2180,6 +2193,10 @@ export default function App() {
           )}
 
           {/* Mini-games removed: the home screen now leads only to the General Knowledge Quiz. */}
+
+          {activeTab === 'desertStrike' && (
+            <DesertStrike onBack={() => setActiveTab('home')} />
+          )}
 
           {activeTab === 'treasureIsland' && (
             <TreasureIsland onBack={() => setActiveTab('home')} language={user.language} />
