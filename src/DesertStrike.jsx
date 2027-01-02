@@ -1,7 +1,7 @@
 import React from 'react';
 
 export default function DesertStrike({ onBack }) {
-  const gameUrl = `${import.meta.env.BASE_URL}new-game/index.html`;
+  const gameUrl = `${import.meta.env.BASE_URL}new-game/index.html?v=20270102-1355";
 
   return (
     <section className="relative -mx-3 -mt-3 h-[calc(100dvh-150px)] min-h-[520px] overflow-hidden rounded-xl bg-[#171326]">
