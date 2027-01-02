@@ -45,28 +45,59 @@ const kv=document.createElement('canvas');kv.width=4;kv.height=256;const kc=kv.g
 const sky=new T.CanvasTexture(kv),dome=new T.Mesh(new T.SphereGeometry(800,24,32),new T.MeshBasicMaterial({map:sky,side:T.BackSide,fog:false}));sc.add(dome);
 sc.environment=new T.PMREMGenerator(ren).fromEquirectangular(sky).texture;
 
-// jets
-function jet(col){const g=new T.Group(),mt=new T.MeshStandardMaterial({color:col,metalness:.8,roughness:.35,emissive:0x101018,side:2}),dk=new T.MeshStandardMaterial({color:0x222c38,metalness:.8,roughness:.3}),gold=new T.MeshStandardMaterial({color:0x9a7a30,metalness:1,roughness:.08});
-const add=(geo,m,x=0,y=0,z=0)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o};
-const lathe=(pts,m,y=0,z=0)=>{const o=add(new T.LatheGeometry(pts.map(q=>new T.Vector2(...q)),20),m,0,y,z);o.rotation.x=-Math.PI/2;return o};
-const plate=pts=>{const s=new T.Shape();pts.forEach((q,i)=>s[i?'lineTo':'moveTo'](...q));return new T.ExtrudeGeometry(s,{depth:.08,bevelEnabled:false})};
-const flat=(pts,y,m=mt)=>{for(const k of[1,-1])add(plate(pts.map(q=>[q[0]*k,q[1]])),m,0,y).rotation.x=Math.PI/2};
-lathe([[.42,-2.9],[.6,-2],[.65,0],[.55,2],[.38,3.3]],mt);
-lathe([[.38,3.3],[.2,4.4],[0,5.3]],dk);
-lathe([[.4,-3.5],[.48,-2.9]],dk);
-flat([[0,-3],[.7,-1.3],[.8,.2],[0,.2]],.08);
-flat([[.5,-.8],[3.5,1],[3.5,1.8],[.5,1.7]],.04);
-flat([[.4,1.9],[2,3],[2,3.4],[.4,3.1]],0);
-const fin=add(plate([[.9,.4],[2.7,2.7],[3.4,2.7],[2.9,.4]]),mt,.04);fin.rotation.y=-Math.PI/2;
-lathe([[.34,-1.8],[.42,.6],[.4,1.4]],mt,-.52);
-add(new T.CircleGeometry(.34,16),dk,0,-.52,-1.41).rotation.y=Math.PI;
-add(new T.SphereGeometry(.42,20,14),gold,0,.5,-1.5).scale.set(1,.85,2.6);
-for(const s of[-3.55,3.55]){add(new T.CylinderGeometry(.09,.09,2.2,8),dk,s,.04,1.1).rotation.x=Math.PI/2;add(new T.ConeGeometry(.09,.35,8),mt,s,.04,-.17).rotation.x=-Math.PI/2}
-const fl=glow(0xff7a20,2.2);fl.position.set(0,0,3.7);g.add(fl);sc.add(g);return g}
+// F-16-inspired fighter: single engine, swept wings, single vertical tail and bubble canopy.
+function jet(col){
+ const g=new T.Group();
+ const body=new T.MeshStandardMaterial({color:col,metalness:.72,roughness:.34});
+ const dark=new T.MeshStandardMaterial({color:0x202a34,metalness:.72,roughness:.3});
+ const glass=new T.MeshStandardMaterial({color:0x5b9eae,metalness:.72,roughness:.16,transparent:true,opacity:.88});
+ const trim=new T.MeshStandardMaterial({color:0xd5b36a,metalness:.9,roughness:.22});
+ const add=(geo,mat,x=0,y=0,z=0)=>{const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;g.add(o);return o};
+ const plate=(pts,mat,y=0)=>{const sh=new T.Shape();pts.forEach((p,i)=>sh[i?'lineTo':'moveTo'](p[0],p[1]));const o=add(new T.ExtrudeGeometry(sh,{depth:.12,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.035,bevelThickness:.025}),mat,0,y);o.rotation.x=Math.PI/2;return o};
+ // Fuselage and pointed nose (nose faces -Z, the direction of travel).
+ const fus=add(new T.CylinderGeometry(.48,.62,7.2,18,1),body);fus.rotation.x=Math.PI/2;
+ const nose=add(new T.ConeGeometry(.48,2.2,18),body,0,0,-4.65);nose.rotation.x=-Math.PI/2;
+ const rear=add(new T.CylinderGeometry(.62,.43,.65,18),dark,0,0,3.75);rear.rotation.x=Math.PI/2;
+ // Bubble canopy and dark cockpit rim.
+ const rim=add(new T.SphereGeometry(.48,20,12),dark,0,.38,-1.65);rim.scale.set(.82,.55,1.85);
+ const canopy=add(new T.SphereGeometry(.43,24,16),glass,0,.48,-1.72);canopy.scale.set(.78,.52,1.72);
+ // Swept main wings, horizontal stabilizers and the single canted vertical fin.
+ const wing=[[-.48,-1.15],[-3.75,1.15],[-3.35,2.15],[-.48,.75]];
+ plate(wing,body,.02);plate(wing.map(([x,z])=>[-x,z]),body,.02);
+ const tail=[[-.42,2.25],[-1.75,3.45],[-1.55,3.85],[-.42,3.45]];
+ plate(tail,body,.01);plate(tail.map(([x,z])=>[-x,z]),body,.01);
+ const fin=plate([[-.42,1.25],[-.55,3.55],[.42,3.05],[.42,1.2]],body,.16);
+ fin.rotation.x=0;fin.rotation.y=0;
+ // Engine intake beneath the fuselage and exhaust nozzle at the rear.
+ const intake=add(new T.BoxGeometry(.72,.28,.9),dark,0,-.42,1.55);
+ const nozzle=add(new T.CylinderGeometry(.34,.42,.42,20),dark,0,0,4.12);nozzle.rotation.x=Math.PI/2;
+ const inner=add(new T.CircleGeometry(.29,20),trim,0,0,4.35);
+ // Wingtip stores / missiles.
+ for(const side of [-1,1]){
+  const rail=add(new T.CylinderGeometry(.075,.075,1.25,8),dark,side*3.42,.02,.95);rail.rotation.z=Math.PI/2;
+  const missile=add(new T.ConeGeometry(.095,.55,10),trim,side*3.42,.02,.05);missile.rotation.x=-Math.PI/2;
+ }
+ const exhaust=glow(0xff7a20,2.2);exhaust.position.set(0,0,4.35);g.add(exhaust);
+ sc.add(g);return g;
+}
 const me=jet(0xaab4c4);
 
 let mode='menu',lvl=1,hp,max,kills,need,got,foes=[],shots=[],coins=[],obs=[],ot=3,fx=[],tx=0,ty=16,firing=false,time=0,bossOut=false,bossDown=false,hurt=0,sta=100,tired=false,gt=0,mt=0,st=0,ct=0,t=0;
-const coinG=new T.TorusGeometry(1,.35,8,16),coinM=new T.MeshStandardMaterial({color:0xffcf3f,metalness:.8,roughness:.25,emissive:0x805000});
+// Custom embossed DANAT coin texture, used on both faces of the collectible.
+const coinCanvas=document.createElement('canvas');coinCanvas.width=coinCanvas.height=256;
+const coinCtx=coinCanvas.getContext('2d');
+const coinGrad=coinCtx.createRadialGradient(92,76,12,128,128,150);
+coinGrad.addColorStop(0,'#fff3a6');coinGrad.addColorStop(.45,'#e7ad24');coinGrad.addColorStop(1,'#81500c');
+coinCtx.fillStyle=coinGrad;coinCtx.fillRect(0,0,256,256);
+coinCtx.strokeStyle='#fff0a0';coinCtx.lineWidth=9;coinCtx.beginPath();coinCtx.arc(128,128,108,0,Math.PI*2);coinCtx.stroke();
+coinCtx.strokeStyle='#8b5b12';coinCtx.lineWidth=4;coinCtx.beginPath();coinCtx.arc(128,128,91,0,Math.PI*2);coinCtx.stroke();
+coinCtx.fillStyle='#fff1a0';coinCtx.font='bold 43px system-ui';coinCtx.textAlign='center';coinCtx.textBaseline='middle';coinCtx.fillText('DANAT',128,123);
+coinCtx.font='bold 19px system-ui';coinCtx.fillText('GOLD COIN',128,163);
+const coinTex=new T.CanvasTexture(coinCanvas);
+const coinEdge=new T.MeshStandardMaterial({color:0xb47a18,metalness:.9,roughness:.22});
+const coinFace=new T.MeshStandardMaterial({map:coinTex,metalness:.72,roughness:.25,emissive:0x241500});
+const coinG=new T.CylinderGeometry(1.05,1.05,.22,40);
+const coinM=[coinEdge,coinFace,coinFace];
 function boom(p,n,col,s){for(let i=0;i<n;i++){const spark=i%2,o=glow(spark?0xffe6a0:col,spark?.8:R(1,s)),k=spark?3:1;o.position.copy(p);sc.add(o);fx.push({o,v:new T.Vector3(R(-15,15)*k,R(-10,18)*k,R(-15,15)*k),l:R(.3,.9),g:spark?0:4,w:spark?45:0})}}
 function puff(p,col,s,l,add,g=0,vz=0){const o=glow(col,s,add);o.position.copy(p);sc.add(o);fx.push({o,v:new T.Vector3(R(-1,1),R(0,2),vz),l,g,w:0})}
 const rockM=new T.MeshStandardMaterial({color:0x7a3422,flatShading:true,roughness:1}),mineM=new T.MeshStandardMaterial({color:0x222228,metalness:.9,roughness:.3,flatShading:true});
@@ -120,8 +151,8 @@ if(mode=='play'){
  time+=dt;hurt-=dt;if(hurt<=0)hp=Math.min(max,hp+3*dt);hud();
  const boss=!(lvl%10)&&time>180&&!bossOut;
  if(boss||st<=0&&foes.length<Math.min(2+Math.floor(lvl/12),6)&&time<235){st=Math.max(5-lvl*.07,1.5);if(boss)bossOut=true;const o=jet(boss?0x501018:0x7a3030);o.rotation.y=Math.PI;o.scale.setScalar(boss?3:1.3);o.position.set(R(-28,28),R(10,32),P.z-(boss?260:380));foes.push({o,hp:boss?40+lvl*3:3+lvl*.25,cd:R(1,2),ph:R(0,9),boss})}
- if(ct<=0){ct=3;const x=R(-28,28),y=R(9,30);for(let i=0;i<6;i++){const o=new T.Mesh(coinG,coinM);o.castShadow=true;o.position.set(x+Math.sin(i*.6)*3,y,P.z-200-i*7);sc.add(o);coins.push({o})}}
- for(let i=coins.length-1;i>=0;i--){const o=coins[i].o;o.rotation.y+=dt*4;if(o.position.distanceTo(P)<4){S.coins+=5;got+=5;tone(988,988,.2,.08);setTimeout(()=>tone(1319,1319,.2,.18),70);puff(o.position,0xffe080,5,.2,true);drop(coins,i);hud()}else if(o.position.z>P.z+20)drop(coins,i)}
+ if(ct<=0){ct=3;const x=R(-28,28),y=R(9,30);for(let i=0;i<6;i++){const o=new T.Mesh(coinG,coinM);o.castShadow=true;o.rotation.x=Math.PI/2;o.position.set(x+Math.sin(i*.6)*3,y,P.z-200-i*7);sc.add(o);coins.push({o})}}
+ for(let i=coins.length-1;i>=0;i--){const o=coins[i].o;o.rotation.z+=dt*4;if(o.position.distanceTo(P)<4){S.coins+=5;got+=5;tone(988,988,.2,.08);setTimeout(()=>tone(1319,1319,.2,.18),70);puff(o.position,0xffe080,5,.2,true);drop(coins,i);hud()}else if(o.position.z>P.z+20)drop(coins,i)}
  ot-=dt;if(ot<=0){ot=Math.max(3.2-lvl*.04,1.3);obstacle(P.z-240)}
  for(let i=obs.length-1;i>=0;i--){const b=obs[i],bp=b.o.position;if(b.mine)b.o.rotation.y+=dt;
   if(b.mine?bp.distanceTo(P)<4:Math.hypot(P.x-bp.x,P.z-bp.z)<b.rad+1.5&&P.y<b.top){hp-=22;hurt=5;boom(P,30,0xff6020,6);noise(.9,.8,900,50);drop(obs,i);hud()}else if(bp.z>P.z+25)drop(obs,i)}
