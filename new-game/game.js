@@ -90,7 +90,10 @@ sc.add(g);return g}
 albedo.repeat.set(.5,.5);roughTex.repeat.set(.5,.5);metalTex.repeat.set(.5,.5);const me=jet(0x9aa6b6);
 
 let mode='menu',lvl=1,hp,max,kills,need,got,foes=[],shots=[],coins=[],obs=[],ot=3,fx=[],tx=0,ty=16,firing=false,time=0,bossOut=false,bossDown=false,hurt=0,sta=100,tired=false,gt=0,mt=0,st=0,ct=0,t=0;
-const coinG=new T.TorusGeometry(1,.35,8,16),coinM=new T.MeshStandardMaterial({color:0xffcf3f,metalness:.8,roughness:.25,emissive:0x805000});
+const coinTexture=new T.TextureLoader().load('../assets/danat-coin.png');coinTexture.encoding=T.sRGBEncoding;coinTexture.anisotropy=ren.capabilities.getMaxAnisotropy();
+const coinEdgeM=new T.MeshStandardMaterial({color:0xffc83d,metalness:.82,roughness:.22,emissive:0x5b3500});
+const coinFaceM=new T.MeshStandardMaterial({map:coinTexture,color:0xffffff,metalness:.25,roughness:.38,emissive:0x332000,emissiveMap:coinTexture});
+const coinG=new T.CylinderGeometry(2.5,2.5,.55,40,1,false);
 function boom(p,n,col,s){for(let i=0;i<n;i++){const spark=i%2,o=glow(spark?0xffe6a0:col,spark?.8:R(1,s)),k=spark?3:1;o.position.copy(p);sc.add(o);fx.push({o,v:new T.Vector3(R(-15,15)*k,R(-10,18)*k,R(-15,15)*k),l:R(.3,.9),g:spark?0:4,w:spark?45:0})}}
 function puff(p,col,s,l,add,g=0,vz=0){const o=glow(col,s,add);o.position.copy(p);sc.add(o);fx.push({o,v:new T.Vector3(R(-1,1),R(0,2),vz),l,g,w:0})}
 const rockM=new T.MeshStandardMaterial({color:0x7a3422,flatShading:true,roughness:1}),mineM=new T.MeshStandardMaterial({color:0x222228,metalness:.9,roughness:.3,flatShading:true});
@@ -112,9 +115,10 @@ function clear(){dropBase();setBoost(false);for(const a of[foes,shots,coins,obs,
 function hud(){$('lv').textContent=lvl;$('co').textContent=S.coins;const km=Math.max(0,(240-time)*.055);$('goal').textContent=base?'Enemy base '+Math.ceil(cl(base.hp/base.max,0,1)*100)+'%':km?'Base in '+km.toFixed(1)+' km':'Destroy the boss';$('hp').firstChild.style.width=cl(hp/max*100,0,100)+'%'}
 function start(){audio();clear();max=hp=100+S.arm*30;kills=got=0;time=0;bossOut=bossDown=false;hurt=0;sta=100;tired=false;st=1;ct=0;mt=0;firing=false;tx=0;ty=16;mode='play';$('menu').style.display='none';hud()}
 
+const coinIcon='<img class="coin-ui" src="../assets/danat-coin.png" alt="Danat coin">';
 function menu(msg=''){mode='menu';save();const m=$('menu');m.style.display='block';
 const U={gun:'Machine gun',msl:'Missiles',arm:'Armor',eng:'Engine'};
-m.innerHTML=`<h1>Desert Strike 50</h1><p>${msg||'Reach the enemy base and destroy it with missiles. Drag to fly, hold GUNS, tap MISSILE, tap BOOST to turn it on or off.'}</p><button class="go">Fly level ${lvl}</button><p>Upgrade your jet. You have 🪙 ${S.coins}</p><div class="u">${Object.keys(U).map(k=>{const cost=(S[k]+1)*60;return`<button data-u="${k}" ${S[k]>=5||S.coins<cost?'disabled':''}>${U[k]} ${S[k]}/5<br>${S[k]>=5?'Maxed':'🪙 '+cost}</button>`}).join('')}</div><div class="g">${Array.from({length:50},(_,i)=>`<button data-l="${i+1}" class="${i+1==lvl?'s':''}" ${i+1>S.max?'disabled':''}>${i+1}</button>`).join('')}</div>`;
+m.innerHTML=`<h1>Desert Strike 50</h1><p>${(msg||'Reach the enemy base and destroy it with missiles. Drag to fly, hold GUNS, tap MISSILE, tap BOOST to turn it on or off.').replaceAll('🪙',coinIcon)}</p><button class="go">Fly level ${lvl}</button><p>Upgrade your jet. You have ${coinIcon} ${S.coins}</p><div class="u">${Object.keys(U).map(k=>{const cost=(S[k]+1)*60;return`<button data-u="${k}" ${S[k]>=5||S.coins<cost?'disabled':''}>${U[k]} ${S[k]}/5<br>${S[k]>=5?'Maxed' :coinIcon+' '+cost}</button>`}).join('')}</div><div class="g">${Array.from({length:50},(_,i)=>`<button data-l="${i+1}" class="${i+1==lvl?'s':''}" ${i+1>S.max?'disabled':''}>${i+1}</button>`).join('')}</div>`;
 m.querySelector('.go').onclick=start;
 m.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const k=b.dataset.u;S.coins-=(S[k]+1)*60;S[k]++;menu(msg)});
 m.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{lvl=+b.dataset.l;menu(msg)})}
@@ -153,8 +157,8 @@ if(mode=='play'){
  time+=dt*(boost?1.8:1);hurt-=dt;if(hurt<=0)hp=Math.min(max,hp+3*dt);hud();
  const boss=!(lvl%10)&&time>180&&!bossOut;
  if(boss||st<=0&&foes.length<Math.min(2+Math.floor(lvl/12),6)&&time<235&&!base){st=Math.max(5-lvl*.07,1.5);if(boss)bossOut=true;const o=jet(boss?0x501018:0x7a3030);o.rotation.y=Math.PI;o.scale.setScalar(boss?3:1.3);o.position.set(R(-28,28),R(10,32),P.z-(boss?260:380));foes.push({o,hp:boss?40+lvl*3:3+lvl*.25,cd:R(1,2),ph:R(0,9),boss})}
- if(ct<=0){ct=3;const x=R(-28,28),y=R(9,30);for(let i=0;i<6;i++){const o=new T.Mesh(coinG,coinM);o.castShadow=true;o.position.set(x+Math.sin(i*.6)*3,y,P.z-200-i*7);sc.add(o);coins.push({o})}}
- for(let i=coins.length-1;i>=0;i--){const o=coins[i].o;o.rotation.y+=dt*4;if(o.position.distanceTo(P)<4){S.coins+=5;got+=5;tone(988,988,.2,.08);setTimeout(()=>tone(1319,1319,.2,.18),70);puff(o.position,0xffe080,5,.2,true);drop(coins,i);hud()}else if(o.position.z>P.z+20)drop(coins,i)}
+ if(ct<=0){ct=3;const x=R(-28,28),y=R(9,30);for(let i=0;i<6;i++){const o=new T.Mesh(coinG,[coinEdgeM,coinFaceM,coinFaceM]);o.rotation.x=Math.PI/2;o.castShadow=true;o.position.set(x+Math.sin(i*.6)*4.5,y,P.z-200-i*7);const aura=glow(0xffc83d,7,false);aura.position.z=.34;o.add(aura);sc.add(o);coins.push({o,baseY:y,phase:i*.7})}}
+ for(let i=coins.length-1;i>=0;i--){const c=coins[i],o=c.o;o.rotation.y+=dt*1.5;o.position.y=c.baseY+Math.sin(t*2+c.phase)*.7;if(o.position.distanceTo(P)<5.5){S.coins+=5;got+=5;tone(988,988,.2,.08);setTimeout(()=>tone(1319,1319,.2,.18),70);puff(o.position,0xffe080,5,.2,true);drop(coins,i);hud()}else if(o.position.z>P.z+20)drop(coins,i)}
  ot-=dt;if(ot<=0&&!base){ot=Math.max(3.2-lvl*.04,1.3);obstacle(P.z-240)}
  for(let i=obs.length-1;i>=0;i--){const b=obs[i],bp=b.o.position;if(b.mine)b.o.rotation.y+=dt;
   if(b.mine?bp.distanceTo(P)<4:Math.hypot(P.x-bp.x,P.z-bp.z)<b.rad+1.5&&P.y<b.top){hp-=22;hurt=5;boom(P,30,0xff6020,6);noise(.9,.8,900,50);drop(obs,i);hud()}else if(bp.z>P.z+25)drop(obs,i)}

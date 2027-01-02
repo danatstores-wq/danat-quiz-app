@@ -16,3 +16,7 @@ button:disabled{opacity:.35}
 .g .s,.go{background:#ffcf3f}
 #snd{position:fixed;z-index:6;left:12px;top:calc(env(safe-area-inset-top,0px) + 58px);background:#0008;color:#fff;border:0;border-radius:8px;padding:6px 10px}
 .go{font-size:18px;width:100%;max-width:420px}
+
+.coin-ui{display:inline-block;width:27px;height:27px;object-fit:contain;vertical-align:middle;filter:drop-shadow(0 0 5px #ffd34d);}
+#hud .coin-ui{width:32px;height:32px;}
+#menu .coin-ui{width:28px;height:28px;}
