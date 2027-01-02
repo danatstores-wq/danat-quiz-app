@@ -84,7 +84,7 @@ const me=jet(0xaab4c4);
 
 let mode='menu',lvl=1,hp,max,kills,need,got,foes=[],shots=[],coins=[],obs=[],ot=3,fx=[],tx=0,ty=16,firing=false,time=0,bossOut=false,bossDown=false,hurt=0,sta=100,tired=false,gt=0,mt=0,st=0,ct=0,t=0;
 // Use the actual Danat coin artwork for both faces of each collectible.
-const coinTex=new T.TextureLoader().load('../assets/danat-coin.png');
+const coinTex=new T.TextureLoader().load('../assets/danat-coin.png?v=20270102-2');
 coinTex.encoding=T.sRGBEncoding;
 const coinEdge=new T.MeshStandardMaterial({color:0xb47a18,metalness:.9,roughness:.22});
 const coinFace=new T.MeshStandardMaterial({map:coinTex,metalness:.72,roughness:.25,emissive:0x241500});
