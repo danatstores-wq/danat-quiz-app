@@ -83,17 +83,9 @@ function jet(col){
 const me=jet(0xaab4c4);
 
 let mode='menu',lvl=1,hp,max,kills,need,got,foes=[],shots=[],coins=[],obs=[],ot=3,fx=[],tx=0,ty=16,firing=false,time=0,bossOut=false,bossDown=false,hurt=0,sta=100,tired=false,gt=0,mt=0,st=0,ct=0,t=0;
-// Custom embossed DANAT coin texture, used on both faces of the collectible.
-const coinCanvas=document.createElement('canvas');coinCanvas.width=coinCanvas.height=256;
-const coinCtx=coinCanvas.getContext('2d');
-const coinGrad=coinCtx.createRadialGradient(92,76,12,128,128,150);
-coinGrad.addColorStop(0,'#fff3a6');coinGrad.addColorStop(.45,'#e7ad24');coinGrad.addColorStop(1,'#81500c');
-coinCtx.fillStyle=coinGrad;coinCtx.fillRect(0,0,256,256);
-coinCtx.strokeStyle='#fff0a0';coinCtx.lineWidth=9;coinCtx.beginPath();coinCtx.arc(128,128,108,0,Math.PI*2);coinCtx.stroke();
-coinCtx.strokeStyle='#8b5b12';coinCtx.lineWidth=4;coinCtx.beginPath();coinCtx.arc(128,128,91,0,Math.PI*2);coinCtx.stroke();
-coinCtx.fillStyle='#fff1a0';coinCtx.font='bold 43px system-ui';coinCtx.textAlign='center';coinCtx.textBaseline='middle';coinCtx.fillText('DANAT',128,123);
-coinCtx.font='bold 19px system-ui';coinCtx.fillText('GOLD COIN',128,163);
-const coinTex=new T.CanvasTexture(coinCanvas);
+// Use the actual Danat coin artwork for both faces of each collectible.
+const coinTex=new T.TextureLoader().load('../assets/danat-coin.png');
+coinTex.encoding=T.sRGBEncoding;
 const coinEdge=new T.MeshStandardMaterial({color:0xb47a18,metalness:.9,roughness:.22});
 const coinFace=new T.MeshStandardMaterial({map:coinTex,metalness:.72,roughness:.25,emissive:0x241500});
 const coinG=new T.CylinderGeometry(1.05,1.05,.22,40);
