@@ -2,7 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 
 export default function DesertStrike({ onBack }) {
-  const gameUrl = `${import.meta.env.BASE_URL}new-game/index.html?v=20270102-1355`;
+  const gameUrl = `${import.meta.env.BASE_URL}new-game/index.html?v=20270102-danat-coin`;
 
   return createPortal(
     <section className="fixed inset-0 z-[9999] m-0 h-[100dvh] w-[100vw] overflow-hidden rounded-none bg-[#171326]">
